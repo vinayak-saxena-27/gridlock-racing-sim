@@ -465,7 +465,11 @@ function report(e,sim,lead0){const tr=TRACKS[e.t],res=sim.res,w=res[0];if(!w||w.
  return out}
 function commit(e,sim){const lead0=sim.kind!=='q'?stand().dr[0]?.id:null;e[sim.kind]=sim.res;e.step++;(e.lc??={})[sim.kind]=sim.lc;
  if(sim.kind==='r')for(const x of sim.res)if(x.st==='dnf'&&/crash/.test(x.gap)&&R()<.12)injure(D(x.id),T(x.tm));
- if(sim.kind==='r'){const w=sim.res[0];if(w){(S.tw[e.t]??=[]).unshift({y:S.year,id:w.id,tm:w.tm})}}
+ if(sim.kind==='r'){const w=sim.res[0];if(w){(S.tw[e.t]??=[]).unshift({y:S.year,id:w.id,tm:w.tm});
+  // records book
+  const R0=S.rec??={},d=D(w.id),tr=TRACKS[e.t].name,set=(k,v,better)=>{if(!R0[k]||better(v,R0[k].v))R0[k]={v,id:w.id,tm:w.tm,y:S.year,tr}};
+  if(d)set('young',d.age,(a,b)=>a<b);if(d)set('old',d.age,(a,b)=>a>b);set('grid',w.grid,(a,b)=>a>b);
+  const c=R0.cur;R0.cur=c&&c.id===w.id?{id:w.id,n:c.n+1}:{id:w.id,n:1};set('streak',R0.cur.n,(a,b)=>a>b)}}
  if(sim.kind!=='q'){const r=report(e,sim,lead0);if(r)(e.rep??={})[sim.kind]=r}}
 function simStep(){const e=cur(),k=steps(e)[e.step];if(k==='q')simQuali(e);else commit(e,simRace(e,k==='s'))}
 function simWeekend(){const e=cur();while(e.step<steps(e).length)simStep()}
@@ -554,6 +558,9 @@ function awards(st){const n=st.dr.length,aw={};
  return aw}
 function endSeason(){
  const st=stand(),dc=D(st.dr[0]?.id),cc=T(st.tm[0]?.id),aw=awards(st);
+ {const R0=S.rec??={},mw=[...st.dr].sort((a,b)=>b.w-a.w)[0],g=(st.dr[0]?.pts||0)-(st.dr[1]?.pts||0);
+  if(mw&&(!R0.mw||mw.w>R0.mw.v))R0.mw={v:mw.w,id:mw.id,tm:mw.tm,y:S.year};
+  if(dc&&(!R0.close||g<R0.close.v))R0.close={v:g,id:dc.id,tm:st.dr[0].tm,y:S.year};if(dc&&(!R0.big||g>R0.big.v))R0.big={v:g,id:dc.id,tm:st.dr[0].tm,y:S.year}}
  let dnq=0;for(const e of S.cal)if(e.q)dnq+=e.q.filter(x=>x.dnq).length;
  S.hist.unshift({y:S.year,dc:dname(dc),dct:dc?T(st.dr[0].tm)?.name:'',dcc:T(st.dr[0].tm)?.color,dp:st.dr[0]?.pts||0,cc:cc?.name,ccc:cc?.color,cp:st.tm[0]?.pts||0,
   ru:dname(D(st.dr[1]?.id)),gap:(st.dr[0]?.pts||0)-(st.dr[1]?.pts||0),ent:entries().length,dnq,winners:new Set(S.cal.map(e=>e.r?.[0]?.id).filter(Boolean)).size,aw});
@@ -911,6 +918,8 @@ function vHist(){
  const tl=S.news.filter(x=>x.k==='j'||x.k==='x');
  return `<h1>League history</h1>${S.hist.length?`<div class="scroll"><table><thead><tr><th class="n">Season</th><th>Drivers' champion</th><th class="n">Pts</th><th>Constructors' champion</th><th class="n">Cars entered</th><th class="n">DNQs</th><th class="n">Winners</th><th>Driver of the Year</th></tr></thead><tbody>${S.hist.map(h=>`<tr><td class="n">${h.y}</td><td>${sw(h.dcc)}${esc(h.dc)} <span class="sub">${esc(h.dct)}</span></td><td class="n">${h.dp}</td><td>${sw(h.ccc)}${esc(h.cc)}</td><td class="n">${h.ent}</td><td class="n">${h.dnq}</td><td class="n">${h.winners}</td><td>${h.aw?.doty?esc(dname(D(h.aw.doty.id))):''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">No seasons finished yet. Use "Sim to season end" on the race weekend tab to fast-forward.</p>'}
  ${champs.length?`<h2>All-time greats</h2><div class="scroll"><table><thead><tr><th>Driver</th><th class="n">Titles</th><th class="n">Wins</th><th class="n">Podiums</th><th class="n">Starts</th><th>Status</th></tr></thead><tbody>${champs.map(d=>`<tr><td>${dLabel(d)}</td><td class="n">${d.ct||''}</td><td class="n">${d.cw}</td><td class="n">${d.cp}</td><td class="n">${d.cs}</td><td>${d.st==='ret'?'Retired':d.st==='race'?tLabel(T(d.tm)):'Free agent'}</td></tr>`).join('')}</tbody></table></div>`:''}
+ ${S.rec?.young?(()=>{const R0=S.rec,row=(l,r,f)=>r?`<tr><td>${l}</td><td><b>${f(r.v)}</b></td><td>${dLabel(D(r.id))||esc('Retired driver')}</td><td class="sub">${r.y}${r.tr?', '+esc(r.tr):''}</td></tr>`:'';
+  return `<h2>Records book</h2><p class="sub">Since this save began.</p><div class="scroll"><table><tbody>${row('Youngest race winner',R0.young,v=>v+' years')}${row('Oldest race winner',R0.old,v=>v+' years')}${row('Win from furthest back',R0.grid,v=>'P'+v+' on the grid')}${row('Longest winning streak',R0.streak,v=>v+' in a row')}${row('Most wins in a season',R0.mw,v=>v+' wins')}${row('Closest title',R0.close,v=>v+' point'+(v===1?'':'s'))}${row('Most dominant title',R0.big,v=>v+' points clear')}</tbody></table></div>`})():''}
  ${tl.length?`<h2>Teams in and out</h2><ul class="news">${tl.map(x=>`<li><b>${x.y}</b>${esc(x.t)}</li>`).join('')}</ul>`:''}
  <h2>Start over</h2><p class="sub">Wipes this league and generates a new set of teams and drivers.</p><div class="row" style="margin-top:10px">${S.ui.confirm?`<button class="btn p" data-a="reset">Yes, start a new league</button><button class="btn" data-a="noreset">Keep this league</button>`:`<button class="btn" data-a="askreset">New league</button>`}</div>`}
 
