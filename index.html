@@ -440,8 +440,10 @@ function simQuali(e){
  const tr=TRACKS[e.t];if(e.wet===null)e.wet=R()<tr.rain;
  const base=tr.base*(1-.017)+(e.wet?7*LS(tr.base):0);
  e.form={};for(const x of entries())e.form[x.id]=+(gauss()*1.1).toFixed(2);
- const ent=entries().map(x=>{const d=D(x.id),t=T(x.tm);return{...x,p:perf(d,t,e.wet,e)+.19*((d.quali??d.pace)-d.pace),sd:sdOf(d,e.wet)*.8,q:[]}});
- const sc=LS(tr.base),run=l=>l.forEach(x=>{const f=CB[T(x.tm).fuel||'B']*sc,a=base+(100-x.p)*LT*sc+f+gauss()*x.sd*sc,b=base+(100-x.p)*LT*sc+f+gauss()*x.sd*sc-.15;x.q.push(Math.min(a,b))});
+ const ent=entries().map(x=>{const d=D(x.id),t=T(x.tm);return{...x,p:perf(d,t,e.wet,e)+.19*((d.quali??d.pace)-d.pace),sd:sdOf(d,e.wet)*.45,q:[]}});
+ const sc=LS(tr.base),run=l=>l.forEach(x=>{const f=CB[T(x.tm).fuel||'B']*sc,a=base+(100-x.p)*LT*sc+f+gauss()*x.sd*sc,b=base+(100-x.p)*LT*sc+f+gauss()*x.sd*sc-.15;
+  // now and then a session goes wrong: a mistake on the final run, a deleted lap, traffic. Less consistent drivers and rain make it likelier.
+  const oops=R()<(.045+(100-D(x.id).cons)/700)*(e.wet?1.8:1)?rnd(.12,.8)*sc:0;x.q.push(Math.min(a,b)+oops)});
  const G=Math.min(tr.grid,ent.length),c1=Math.min(18,G);
  run(ent);ent.sort((a,b)=>a.q[0]-b.q[0]);
  const q2=ent.slice(0,c1);run(q2);q2.sort((a,b)=>a.q[1]-b.q[1]);
@@ -538,7 +540,8 @@ function simRace(e,sprint){
    // undercut: stuck close behind with a stop coming up, so pit now and use fresh tyres to jump the car ahead.
    // The car ahead may cover by pitting next lap; how often depends on its pit wall.
    {const pp=c.plan[0]?.l,ah=run[idx-1];if(!isSC&&!w&&lap>3&&pp>lap&&pp-lap<=6&&!c.uc&&ah&&ah.st==='run'&&c.c0-ah.c0<1.5&&ah.age>4&&ah.ty===c.ty&&R()<c.q*.5){
-    c.plan[0].l=lap;c.uc={id:ah.id,lap};if(ah.plan[0]&&ah.plan[0].l-lap<=10&&ah.plan[0].l>lap&&R()<ah.q*.55)ah.plan[0].l=lap+1}}
+    c.plan[0].l=lap;c.uc={id:ah.id,lap};// the race leader watches the car behind and almost always responds; further back, covering depends on the pit wall
+    if(ah.plan[0]&&ah.plan[0].l-lap<=10&&ah.plan[0].l>lap&&R()<(idx===1?Math.min(.92,ah.q*.55+.35):ah.q*.55))ah.plan[0].l=lap+1}}
    const pp=c.plan[0]?.l;
    if(lap===1&&c.dmg){pl=tr.pit+c.dmg;c.pit[1]=pl;c.age=0}
    else if(pp!==undefined&&(lap>=pp||(isSC&&pp-lap<=8&&lap>2))){pl=(isSC?tr.pit*.55:tr.pit)*c.pf;const nx=c.plan.shift();c.cp=c.ty==='I'?'i':nx.cp;c.age=0;c.pit[lap]=pl;c.sts.push([c.cp,lap]);
