@@ -420,7 +420,10 @@ function simRace(e,sprint){
   let rem=0;S.cal.forEach((x,j)=>{if(j>idx)rem+=25+(x.sp?8:0);else if(j===idx)rem+=sprint?33:25});
   const m={};for(const c of cars){const mate=cars.find(o=>o.tm===c.tm&&o!==c),my=pts(c.id),cont=ld-my<=rem,mp=mate?pts(mate.id):-1,mc=mate?ld-mp<=rem:false;
    m[c.id]={cont,fav:cont&&(!mc||(left<=4&&my>mp+10))}}
+  for(const c of cars){const mate=cars.find(o=>o.tm===c.tm&&o!==c);m[c.id].mf=!!(mate&&m[mate.id].fav)}
   return{m,p}})();
+ // expected lap time next lap, used by the pit wall to decide who is faster
+ const est=c=>(100-c.p)*.065*ls+c.fc+lapTyre(tr,c.cp,c.age+1,LF[c.cp],sprint?.6:1)+((WL[Math.min(laps,c.T.length)]?c.ty==='S':c.ty==='I')?6*ls:0);
  const SCL=[];let firstSwap=0;
  for(let lap=1;lap<=laps;lap++){
   const isSC=sc>0,w=WL[lap],lb=tr.base+(w?7*ls:0);if(isSC)SCL.push(lap);
@@ -463,7 +466,9 @@ function simRace(e,sprint){
    else if(isSC)fin=Math.max(c.cum+lb*1.08+pl,m1+.8);
    else if(c.hold===ah.id&&prop<m1+.35)fin=m1+.4+R()*.3;
    else if(prop<m1+.35&&!pl){
-    const adv=m1+.35-prop,pr=clamp(tr.ov*(.1+adv*.45)*(1+(c.rc-ah.rc)/120)*(w?1.15:1),0,.85);
+    const blk=TO&&TO.m[ah.id]&&!TO.m[ah.id].cont&&TO.m[ah.id].mf&&TO.m[c.id]?.cont&&ah.tm!==c.tm;
+    const adv=m1+.35-prop,pr=clamp(tr.ov*(.1+adv*.45)*(1+(c.rc-ah.rc)/120)*(w?1.15:1),0,.85)*(blk?.4:1);
+    if(blk&&!ah.blkd){ah.blkd=1;const pos=run.filter(o=>o!==c&&o.st==='run'&&o.cum<=c.cum).length;ev.push({t:c.cum,txt:`${ah.code} holds up ${c.code} to help a team-mate's title bid`,k:'blk',id:ah.id,tid:c.id,pos})}
     if(R()<pr){fin=Math.min(prop,m1-.06);if(fin<m2+.3)fin=m2+.3;
      if(fin>=m1)fin=m1+.35+R()*.3;else{const pos=run.filter(o=>o!==c&&o.st==='run'&&o.cum<=c.cum).length;ev.push({t:fin-raw*.4,txt:`${c.code} passes ${ah.code}`,k:'ov',pos,id:c.id,tm:c.tm})}}
     else fin=m1+.35+R()*.35;
@@ -478,6 +483,19 @@ function simRace(e,sprint){
     // most drivers obey; one still chasing the title themselves is far more likely to refuse
     if(R()>.08+(TO.m[a.id]?.cont?.3:0)){a.cum=b.cum+rnd(.3,.8);a.T[lap]=a.cum;a.hold=b.id;ev.push({t:b.cum,txt:`Team orders: ${a.code} lets ${b.code} through for P${pos}`,k:'to',ok:1,id:a.id,tid:b.id,pos})}
     else ev.push({t:b.cum,txt:`${a.code} ignores team orders to let ${b.code} by`,k:'to',ok:0,id:a.id,tid:b.id,pos})}}
+  if(!sc&&lap>3&&lap<laps-2){const ord=cars.filter(c=>c.st==='run').sort((a,b)=>a.cum-b.cum);
+   for(let i=1;i+1<ord.length;i++){const a=ord[i],b=ord[i+1],t0=ord[i-1];if(a.tm!==b.tm||a.psd||b.swap||a.hold||b.hold||b.cum-a.cum>1.2)continue;
+    if(TO&&(TO.m[a.id]?.fav||TO.m[b.id]?.fav))continue; // title orders take precedence
+    const d=est(a)-est(b);if(d<.45||a.cum-t0.cum>d*(laps-lap)*.8)continue;
+    a.psd=1;if(R()>a.q*.55)continue;
+    if(R()<.85){a.cum=b.cum+rnd(.3,.8);a.T[lap]=a.cum;a.hold=b.id;b.swap={a:a.id,t:t0.id,lap,pos:i+1};
+     ev.push({t:b.cum,txt:`${a.code} lets faster team-mate ${b.code} through to chase ${t0.code}`,k:'ps',id:a.id,tid:b.id,pos:i+1})}
+    else ev.push({t:b.cum,txt:`${a.code} refuses to let faster team-mate ${b.code} through`,k:'ps',no:1,id:a.id,tid:b.id,pos:i+1})}
+   for(const b of cars)if(b.swap){const a=cars.find(x=>x.id===b.swap.a),t0=cars.find(x=>x.id===b.swap.t);
+    if(b.st!=='run'||a.st!=='run'){a.hold=null;delete b.swap;continue}
+    if(t0.st!=='run'||b.cum<t0.cum){a.hold=null;ev.push({t:b.cum,txt:`${b.code} makes the swap count and gets past ${t0.code}`,k:'ps',ok:1,id:b.id,tid:t0.id,pos:b.swap.pos-1});delete b.swap;continue}
+    if(lap-b.swap.lap>=6){if(a.cum-b.cum<2){b.cum=a.cum+rnd(.3,.8);b.T[lap]=b.cum;b.hold=a.id;ev.push({t:a.cum,txt:`${b.code} can't find a way past ${t0.code} and gives the place back to ${a.code}`,k:'ps',back:1,id:b.id,tid:a.id,pos:b.swap.pos})}
+     a.hold=null;delete b.swap}}}
   for(const c of cars)if(c.uc){const t2=cars.find(x=>x.id===c.uc.id);if(c.st!=='run'||t2.st!=='run'||lap-c.uc.lap>12){delete c.uc;continue}
    const p2=Math.max(-1,...Object.keys(t2.pit).map(Number));if(p2>=c.uc.lap&&lap>p2){const ok=c.cum<t2.cum,pos=cars.filter(x=>x.st==='run'&&x.cum<Math.min(c.cum,t2.cum)).length;
     ev.push({t:Math.max(c.cum,t2.cum),txt:ok?`${c.code} undercuts ${t2.code}`:`${t2.code} covers the undercut from ${c.code}`,k:'uc',ok,id:c.id,tid:t2.id,pos,quiet:pos>9&&c.tm!==S.fav&&t2.tm!==S.fav});delete c.uc}}
@@ -523,6 +541,7 @@ function report(e,sim,lead0){const tr=TRACKS[e.t],res=sim.res,w=res[0];if(!w||w.
  const gam=sim.ev.find(v=>/gamble pays/.test(v.txt));if(gam)out.push(gam.txt+'.');
  if(!sp&&tr.thirsty){const a=active().sort((x,y)=>y.car-x.car),bot=new Set(a.slice(Math.ceil(a.length/2)).filter(t=>t.fuel==='H').map(t=>t.id)),hv=res.find(x=>x.st==='fin'&&x.pts&&bot.has(x.tm));
   if(hv)out.push(`Heavy-car gamble: ${nm(D(hv.id))} brings ${esc(T(hv.tm).name)} home P${hv.pos} on a track the light cars had to nurse.`)}
+ for(const v of sim.ev.filter(v=>(v.k==='ps'||v.k==='blk')&&v.pos<=8).slice(0,2))out.push(v.txt.replace(/\b[A-Z]{3}\b/g,c=>nm(D(sim.cars.find(x=>x.code===c)?.id)))+'.');
  for(const v of sim.ev.filter(v=>v.k==='to'&&v.pos<=10).slice(0,2))out.push(v.ok?`Team orders: ${nm(D(v.id))} moved over to give ${nm(D(v.tid))} P${v.pos} for the title fight.`:`${nm(D(v.id))} ignored team orders and kept P${v.pos} ahead of ${nm(D(v.tid))}.`);
  const ld=st.dr[0],l2=st.dr[1],fin=S.cal.indexOf(e)===S.cal.length-1;
  if(ld&&!sp&&fin){out.push(`${esc(dname(D(ld.id)))} is ${S.year} champion${l2?`, ${ld.pts-l2.pts} point${ld.pts-l2.pts===1?'':'s'} clear of ${nm(D(l2.id))}`:''}.`)}
@@ -926,6 +945,7 @@ function how(){return `<details class="how"><summary>How the league works</summa
  <li>Before the race each pit wall works out the quickest strategies for the track and picks one. Better pit walls (a team rating) make fewer mistakes. Cars starting outside the top ten often start on hards and run long, hoping for a safety car.</li>
  <li>Undercuts: a car stuck within a second and a half of the one ahead may pit early, because fresh tyres are faster than worn ones. The car ahead can cover by pitting the next lap. Late safety cars tempt teams into a cheap stop for softs.</li>
  <li>Team orders: in the second half of the season, a team whose title contender is running just behind a team-mate who can no longer win it will usually swap them. In the last four rounds they also back the clear leader of two contenders. Most drivers obey; one still in the fight themselves often refuses.</li>
+ <li>At any point in a race, a team may let a clearly faster driver (fresher tyres, quicker car-driver combination) past a team-mate to chase the car ahead. If the faster driver hasn't passed within six laps, the place is handed back. Late in the season, a driver out of the title race defends far harder against a team-mate's title rival.</li>
  <li>Crashes can bring out a safety car, which bunches the field and makes pit stops cheaper, so teams often pit early under it.</li>
  <li>Points: 25-18-15-12-10-8-6-4-2-1 in the Grand Prix, 8 down to 1 in sprints.</li>
  <li>Cars develop between every round. Bigger budgets upgrade faster, but teams further behind the leader gain faster too, because known solutions are easier to copy than new ones are to invent.</li>
