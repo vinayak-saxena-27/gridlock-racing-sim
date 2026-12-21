@@ -29,5 +29,6 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - Contracts: most expiring deals are renewed; drivers move when too good for their team, after a falling-out, with age, or when a loan ends. Typically 4 to 8 drivers change teams each winter.
 - Rumour mill (Driver market tab): rumours between rounds built from real market pressures, about a third come true, each marked as came true or wide of the mark.
 - Press conferences after each race: 11 question types picked from each driver's situation, answered in the driver's tone, with consequences for mood and rumours.
+- Ratings out of 100 with a soft ceiling: car and driver gains shrink near the top, so 95+ takes a dominant car or a generational driver. Wider spread between front and back. Eight driver ratings (pace, racecraft, consistency, qualifying, wet, tyres, starts, defending) and team R&D and pit crew on top of car, reliability and strategy. Budgets limit which drivers a team can afford. Every driver and team is editable from its profile. Older saves are converted to the new scale on load.
 
 Saves live in the browser's localStorage.
