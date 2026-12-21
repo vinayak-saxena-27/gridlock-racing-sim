@@ -28,3 +28,6 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - Feuds: repeated clashes and ignored team orders build heat between two drivers; hot pairs race harder, collide more and fill the headlines. A Paddock section under Standings shows feuds, the stewards' room and the season's headlines.
 
 Saves live in the browser's localStorage.
+- Contracts: most expiring deals are renewed; drivers move when too good for their team, after a falling-out, with age, or when a loan ends. Typically 4 to 8 drivers change teams each winter.
+- Rumour mill (Driver market tab): rumours between rounds built from real market pressures, about a third come true, each marked as came true or wide of the mark.
+- Press conferences after each race: 11 question types picked from each driver's situation, answered in the driver's tone, with consequences for mood and rumours.

@@ -807,7 +807,7 @@ function commit(e,sim){const lead0=sim.kind!=='q'?stand().dr[0]?.id:null;
   const R0=S.rec??={},d=D(w.id),tr=TRACKS[e.t].name,set=(k,v,better)=>{if(!R0[k]||better(v,R0[k].v))R0[k]={v,id:w.id,tm:w.tm,y:S.year,tr}};
   if(d)set('young',d.age,(a,b)=>a<b);if(d)set('old',d.age,(a,b)=>a>b);set('grid',w.grid,(a,b)=>a>b);
   const c=R0.cur;R0.cur=c&&c.id===w.id?{id:w.id,n:c.n+1}:{id:w.id,n:1};set('streak',R0.cur.n,(a,b)=>a>b)}}
- if(sim.kind!=='q'){const r=report(e,sim,lead0);if(r)(e.rep??={})[sim.kind]=r;if(S.cal.includes(e)){const tk=talk(e,sim);(e.quo??={})[sim.kind]=tk.q;if(tk.press)(e.press??={})[sim.kind]=tk.press}}}
+ if(sim.kind!=='q'){const r=report(e,sim,lead0);if(r)(e.rep??={})[sim.kind]=r;if(S.cal.includes(e)){const tk=talk(e,sim);(e.quo??={})[sim.kind]=tk.q;if(sim.kind==='r'){const qa=presser(e,sim);if(qa.length)e.qa=qa}if(tk.press)(e.press??={})[sim.kind]=tk.press}}}
 /* Feuds. Every clash between two drivers adds heat to their pairing, more if one was to blame or crashed out;
    a team-mate who defies orders gets the same treatment. Heat cools a little each race. Above 40 the pair race
    each other harder (more contact, bolder passes), and the media starts calling it a feud. */
@@ -818,6 +818,122 @@ function feud(e,sim){const RV=S.riv??={};for(const k in RV){RV[k].h*=.975;if(RV[
  for(const x of sim.inc||[])bump(x.a,x.b,(x.blame?24:14)+(x.out?12:0)+(x.rv?6:0),'Contact');
  for(const v of sim.ev)if((v.k==='to'||v.k==='ps')&&v.ok===0||v.k==='ps'&&v.no)bump(v.id,v.tid,22,'Ignored team orders');
  for(const v of sim.ev)if(v.k==='blk')bump(v.id,v.tid,10,'Rear-gunner defending')}
+
+/* Rumour mill. Between rounds the paddock talks. Most rumours come from the same logic the winter market uses
+   (top teams eyeing a better driver than their weakest, drivers out of contract, unhappy drivers, academy recalls),
+   so many come true; some are pure gossip. A rumour also nudges events: a linked driver's mood dips, and
+   teams that were linked are a bit more likely to follow through. */
+const attT=t=>t.car*.7+t.pres*.3;
+function rumours(N,r){const y=S.year,RM=S.rum??=[],mine=RM.filter(x=>x.y===y);if(r<4||mine.length>=10||R()>.38)return;
+ const has=(d,t)=>mine.some(x=>x.d===d&&(t==null||x.t===t)),top=active().sort((a,b)=>attT(b)-attT(a)),c=[];
+ for(const t of top.slice(0,6)){const ds=S.drivers.filter(d=>d.tm===t.id&&d.st==='race').sort((a,b)=>ovr(a)-ovr(b));if(ds.length<2)continue;const w=ds[0];
+  const cand=S.drivers.filter(d=>d.st==='race'&&d.tm!==t.id&&attT(T(d.tm))<attT(t)&&ovr(d)>ovr(w)+3&&!has(d.id)).sort((a,b)=>ovr(b)-ovr(a))[0];
+  if(cand)c.push({k:'poach',d:cand.id,t:t.id,w:w.id,wt:3,txt:pick([`${t.name} are weighing a move for ${dname(cand)}, putting ${dname(w)}'s seat in doubt`,`Paddock whispers: ${dname(cand)} has held talks with ${t.name}`,`${t.name} reportedly ready to buy ${dname(cand)} out of a ${T(cand.tm).name} contract`])});
+  const ac=S.drivers.find(d=>d.st==='race'&&d.acad===t.id&&d.tm!==t.id&&ovr(d)>=ovr(w)-2&&!has(d.id));
+  if(ac)c.push({k:'recall',d:ac.id,t:t.id,w:w.id,wt:2,txt:`${t.name} could recall academy driver ${dname(ac)} from ${T(ac.tm).name} as early as next season`})}
+ // a driver out of contract is linked with the most attractive teams that will have a seat free
+ // the market fills seats in order: the best free drivers go to the most attractive open seats, so pair them up the same way
+ const leave=S.drivers.filter(d=>d.st==='race'&&!d.sub&&d.until===y&&renewOdds(d)<.5),seatsOpen=top.flatMap(t=>leave.filter(o=>o.tm===t.id).map(()=>t)),fr=leave.slice().sort((a,b)=>ovr(b)-ovr(a));
+ for(const d of S.drivers.filter(d=>d.st==='race'&&!d.sub&&d.until===y&&renewOdds(d)>=.7&&ovr(d)>=78&&!has(d.id)))c.push({k:'stay',d:d.id,t:d.tm,wt:.8,txt:pick([`${dname(d)} is close to a new deal with ${T(d.tm).name}`,`${T(d.tm).name} expected to keep ${dname(d)} for ${y+1}`])});
+ fr.forEach((d,i)=>{const t=seatsOpen[Math.max(0,i+ri(-1,1))];if(!t||has(d.id)||ovr(d)<74)return;
+  if(t.id===d.tm)c.push({k:'stay',d:d.id,t:t.id,wt:1.5,txt:pick([`${dname(d)} is close to a new deal with ${t.name}`,`${t.name} expected to keep ${dname(d)} for ${y+1}`])});
+  else c.push({k:'free',d:d.id,t:t.id,wt:2,txt:pick([`${dname(d)}, out of contract at the end of the year, is in talks with ${t.name}`,`${t.name} have made an offer to ${dname(d)} for ${y+1}`,`${dname(d)} heading for ${t.name}? Talks are said to be advanced`])})});
+ for(const d of S.drivers.filter(d=>d.st==='race'&&(d.mood??60)<42&&!has(d.id)))c.push({k:'unrest',d:d.id,t:d.tm,wt:2.5,txt:pick([`Unsettled at ${T(d.tm)?.name}: ${dname(d)} is said to be exploring options for ${y+1}`,`Relations between ${dname(d)} and ${T(d.tm)?.name} are reported to be at a low`])});
+ const big=S.drivers.filter(d=>d.st==='race'&&ovr(d)>=84&&!has(d.id));if(big.length){const d=pick(big),t=pick(top.slice(0,5).filter(t=>t.id!==d.tm));if(t)c.push({k:'gossip',d:d.id,t:t.id,wt:1.2,txt:`Unconfirmed reports link ${dname(d)} with a sensational switch to ${t.name}`})}
+ if(!c.length)return;let x=R()*c.reduce((a,b)=>a+b.wt,0),pk=c[0];for(const o of c){x-=o.wt;if(x<=0){pk=o;break}}
+ const rm={id:S.nid++,y,r,k:pk.k,d:pk.d,t:pk.t,w:pk.w,txt:pk.txt,st:'open'};RM.unshift(rm);RM.length=Math.min(RM.length,150);
+ const d=D(pk.d);if(d)d.mood=clamp((d.mood??60)-(pk.k==='unrest'?2:3),0,100);N('Rumour: '+pk.txt)}
+// used during the winter market, before the year ticks over
+/* Contract renewals. Most expiring deals are extended: a team keeps a driver who is holding their own against the
+   team-mate. It falls through when the driver is clearly too good for the team and wants to move up, when the
+   relationship has gone sour, when the driver is ageing or off the pace, or when a loan from another academy ends. */
+function renewOdds(d){const t=T(d.tm);if(!t||!t.act||d.sub)return 0;const m=S.drivers.find(o=>o.tm===t.id&&o.st==='race'&&o!==d&&!o.sub);
+ const top=active().sort((a,b)=>attT(b)-attT(a)),rt=top.indexOf(t)+1,rd=S.drivers.filter(o=>o.st==='race'&&!o.sub).sort((a,b)=>ovr(b)-ovr(a)).indexOf(d)+1;
+ let p=.85;if(m&&ovr(d)<ovr(m)-4)p-=.25;if(d.age>=34)p-=.3;if((d.mood??60)<45)p-=.35;if(ovr(d)<72)p-=.2;
+ if(rd>0&&rd+6<rt*2)p-=.4; // too good for this seat: the driver ranks well above where the team's cars run
+ if(rd>rt*2+10)p-=.25;     // well below what the team expects
+ if(d.acad&&d.acad!==t.id)p-=.35;
+ return clamp(p,.05,.95)}
+const rumLast=(d,t)=>(S.rum||[]).some(x=>x.y===S.year&&x.st==='open'&&x.d===d&&x.t===t);
+const rumFor=(d,t,k)=>(S.rum||[]).some(x=>x.y===S.year&&x.st==='open'&&x.d===d&&(t==null||x.t===t)&&(!k||x.k===k));
+function settleRumours(N){for(const x of S.rum||[]){if(x.y!==S.year||x.st!=='open')continue;const d=D(x.d),w=D(x.w);let ok=false;
+  if(x.k==='unrest')ok=d&&d.tm!==x.t;else if(['poach','recall','free','gossip','stay'].includes(x.k))ok=d&&d.tm===x.t;
+  x.st=ok?'true':'false';if(ok)N('t',`As rumoured in round ${x.r}: ${x.txt.replace(/^Paddock whispers: |^Unconfirmed reports link /,'')}`.slice(0,200))}}
+
+/* Press conference: after each race the media put questions to drivers whose situation makes a story.
+   Each question type has several phrasings, and every answer comes in the driver's tone. */
+const QA={
+ title:{q:["{left} races to go, {gap} points {dir}. Can you win this championship?","Is this your year?","Can you hold your nerve in this title fight?"],
+  o:["Yes. And everyone else knows it too.","I'm the best driver in this fight. The car just has to hold together.","Pressure is for the people chasing me."],
+  n:["We take it race by race. If we keep doing our job, the points will come.","It's tight. I'm enjoying it more than I thought I would.","There's a long way to go. Nobody wins it in this press room."],
+  r:["One race at a time.","We'll see at the end.","I don't think about it."]},
+ mate:{q:["{mate} has beaten you {n} times in {m} races. What's going on?","Are you worried about the gap to {mate}?","Is {mate} simply faster than you right now?"],
+  o:["Same car? I'd like to see the proof of that.","{mate} has had a smoother season. That will change.","Ask me again in a month."],
+  n:["{mate} is doing a great job and I have to raise my level. Simple as that.","I'm learning from the data. There's a lot to find in qualifying.","It's not where I want to be, but I know why and we're working on it."],
+  r:["I'm working on it.","No concern. We keep going.","The season is long."]},
+ contract:{q:["Your contract runs out this year. Where will you be in {next}?","Have you started talking to other teams?","Is a new deal with {team} close?"],
+  o:["I'm the best driver on the market. My phone is busy.","I'll go where I can win. If that's here, great. If not, also great.","Let's say I'm listening."],
+  n:["I'm happy here, and talks are going well. No rush.","My focus is on the races. The contract will sort itself out.","I'd like to stay, but there are a few things to agree first."],
+  r:["Nothing to announce.","My manager handles that.","When there's news, you'll hear it."]},
+ rumour:{q:["Are the reports linking you with {rteam} true?","You've been linked with {rteam}. Have you spoken to them?","Can you rule out a move to {rteam}?"],
+  o:["Of course they want me. Who wouldn't?","I won't deny I've spoken to people. That's how this business works.","I'm not ruling anything out. Why would I?"],
+  n:["I've read the stories. Right now I'm a {team} driver and that's my focus.","It's flattering, but there's nothing to say yet.","I won't comment on speculation."],
+  r:["No comment.","I don't read the papers.","Nothing to say."]},
+ feud:{q:["What is your relationship with {rival} like now?","Is there still any respect between you and {rival}?","Is this rivalry with {rival} getting out of hand?"],
+  o:["There's nothing there. We don't talk.","{rival} knows what they did. I'm not chasing an apology.","If {rival} drives like that again, I won't be the one backing out."],
+  n:["We'll sit down and talk. We're both passionate, that's all.","Hard racing is fine. We need to keep it clean.","I respect {rival}. We just don't always agree."],
+  r:["It's fine.","We race. That's it.","Nothing to add."]},
+ rel:{q:["{dnf} retirements this year. Do you trust the car?","How frustrating are the reliability problems at {team}?","Can {team} fix the reliability in time?"],
+  o:["I'd like to see it finish a few races before I believe anything.","We're throwing away points every month. Somebody has to fix it.","Ask the engineers. I'm tired of parking it."],
+  n:["It's painful, but the team is working flat out on it.","Every failure teaches us something. We need fewer lessons.","The pace is there. We need the reliability to match."],
+  r:["The team is working on it.","Not ideal.","We'll get there."]},
+ slump:{q:["No points in {n} races. What has gone wrong?","Where has your form gone?","Is this the hardest spell of your career?"],
+  o:["Bad luck, bad strategy and bad timing. None of it is my driving.","Points come back. Talent doesn't disappear.","Write me off if you want. I'll enjoy proving you wrong."],
+  n:["It's been a tough run. We've identified a few things and the next races will tell.","I need to put a clean weekend together. That's all it takes.","Confidence is fine. Results will follow."],
+  r:["Tough period.","We keep working.","It will turn."]},
+ rookie:{q:["How are you finding your first season?","What has surprised you most about this level?","Do you feel ready to fight the established names?"],
+  o:["Honestly, it's easier than I expected.","I've been ready for this for years.","I'm not here to learn, I'm here to win."],
+  n:["Every weekend I learn something. The speed of the top guys is incredible.","The tyres are the big one. Managing them over a race distance is a new skill.","Step by step. I'm closer than I was in the first race."],
+  r:["Learning a lot.","It's a big step.","Good so far."]},
+ upgrade:{q:["{team} have found a lot of time this year. Where is it coming from?","Is the car now good enough to fight further up?","How big was the last upgrade?"],
+  o:["The car is a rocket now. Watch out.","We were always good. Now the car agrees.","Others should be worried."],
+  n:["The factory has done an amazing job. It's a big step in every corner.","It's a team effort, a lot of small gains adding up.","We're closer. Not there yet."],
+  r:["It's better.","Good work by the team.","A step forward."]},
+ vet:{q:["You're {age}. How much longer will you race?","Is retirement on your mind?","Do you still have the speed to compete?"],
+  o:["When I'm slow, I'll stop. I'm not slow.","Some of these kids should retire before me.","Check the timesheets, then ask me again."],
+  n:["As long as I'm enjoying it and competitive, I'll keep going.","I'll decide at the end of the year with my family.","I still love it, and the stopwatch says I'm quick enough."],
+  r:["Not thinking about it.","We'll see.","One year at a time."]},
+ lead:{q:["You lead by {gap} points. Can anyone stop you?","Who do you fear most in this fight?","Is the title yours to lose?"],
+  o:["They'll need a faster car first.","Nobody. I race myself.","If I lose it, I'll have beaten myself."],
+  n:["Nothing is decided. One bad weekend and it all changes.","It's nice, but the only position that matters is at the end.","We stay humble and keep pushing."],
+  r:["Long way to go.","Next race.","Nothing decided."]}};
+function presser(e,sim){const idx=S.cal.indexOf(e),left=S.cal.length-1-idx,st=stand(),y=S.year,cand=[];
+ let rem=0;S.cal.forEach((x,j)=>{if(j>idx)rem+=fmax(x)+(x.sp?8:0)});
+ const ld=st.dr[0];
+ for(const d of S.drivers.filter(d=>d.st==='race')){const t=T(d.tm),me=st.dr.find(x=>x.id===d.id),pts=me?.pts||0,rank=st.dr.indexOf(me)+1,add=(k,w,c={})=>cand.push({d,k,w:w*(.6+R()*.8),c});
+  if(rank===1&&left<=10&&st.dr[1])add('lead',2+(10-left)*.2,{gap:pts-st.dr[1].pts});
+  else if(rank>1&&rank<=4&&left<=8&&ld.pts-pts<=rem)add('title',2.5+(8-left)*.2,{gap:ld.pts-pts,dir:'behind',left});
+  const h=h2h(d.id);if(h){const lost=h.r[1],tot=h.r[0]+h.r[1];if(tot>=5&&lost/tot>=.75)add('mate',1.6+tStars(t)*.15,{mate:D(h.id),n:lost,m:tot})}
+  if(d.until===y&&idx>=S.cal.length*.35&&ovr(d)>=74)add('contract',1.2+ovr(d)/100);
+  const rm=(S.rum||[]).find(x=>x.y===y&&x.d===d.id&&x.st==='open'&&x.t!==d.tm&&idx+1-x.r<=4);if(rm)add('rumour',2.6,{rteam:T(rm.t)?.name||'another team'});
+  const fe=Object.entries(S.riv||{}).find(([k,r])=>r.h>=40&&k.split('-').map(Number).includes(d.id));if(fe)add('feud',1.3+fe[1].h/80,{rival:D(fe[0].split('-').map(Number).find(x=>x!==d.id))});
+  const dnf=S.cal.slice(0,idx+1).reduce((a,x)=>a+(x.r||[]).filter(r=>r.id===d.id&&r.st==='dnf'&&!r.dsq&&!/crash/.test(r.gap)).length,0);if(dnf>=3)add('rel',1+dnf*.3,{dnf});
+  const last=S.cal.slice(Math.max(0,idx-4),idx+1).map(x=>(x.r||[]).find(r=>r.id===d.id)).filter(Boolean);if(last.length>=5&&last.every(r=>!r.pts)&&tStars(t)>=3)add('slump',1.8,{n:last.length});
+  if(!d.cs&&idx<S.cal.length*.5)add('rookie',.9+(d.pot>85?.5:0));
+  if((t.car-(t.c0??t.car))>=3&&rank<=12)add('upgrade',1.1);
+  if(d.age>=34)add('vet',.7)}
+ cand.sort((a,b)=>b.w-a.w);const out=[],used=new Set(),kinds=new Set(),H=S.qaH??={};
+ // the press move on: the same driver isn't asked about the same subject again for a few rounds
+ for(const c of cand){if(out.length>=2)break;const hk=c.d.id+':'+c.k;if(used.has(c.d.id)||kinds.has(c.k)||(H[hk]!=null&&H[hk].y===y&&idx-H[hk].i<(c.k==='title'||c.k==='lead'?2:5)))continue;H[hk]={y,i:idx};used.add(c.d.id);kinds.add(c.k);
+  const d=c.d,tn=tone(d),Q=QA[c.k],fill=x=>x.replace(/\{(\w+)\}/g,(m,v)=>({left:c.c.left,gap:c.c.gap,dir:c.c.dir,mate:c.c.mate?.last||'your team-mate',n:c.c.n,m:c.c.m,next:y+1,team:T(d.tm)?.name||'the team',rteam:c.c.rteam,rival:c.c.rival?.last||'them',dnf:c.c.dnf,age:d.age})[v]??m);
+  const rec=d.lq??=[];let opts=Q[tn].filter(x=>!rec.includes(x));if(!opts.length)opts=Q[tn];const a=pick(opts);rec.push(a);if(rec.length>8)rec.shift();
+  out.push({id:d.id,k:c.k,q:fill(pick(Q.q)),a:fill(a),tone:tn});
+  // what they say has consequences: outspoken answers about the team strain the relationship; talking up a move fuels the rumours
+  if(tn==='o'&&['mate','rel','contract','rumour','slump'].includes(c.k))d.mood=clamp((d.mood??60)-2.5,0,100);
+  if(tn==='o')d.pop=clamp((d.pop??30)+.6*(100-(d.pop??30))/60,0,100);
+  if(c.k==='contract'&&tn==='o'&&R()<.5){const t2=pick(active().sort((a,b)=>attT(b)-attT(a)).slice(0,6).filter(t=>t.id!==d.tm));if(t2&&!rumFor(d.id)){(S.rum??=[]).unshift({id:S.nid++,y,r:idx+1,k:'free',d:d.id,t:t2.id,txt:`${dname(d)} talks up a move; ${t2.name} are said to be interested`,st:'open'})}}}
+ return out}
+
 function simStep(){const e=cur(),k=steps(e)[e.step];if(k==='q')simQuali(e);else commit(e,simRace(e,k==='s'))}
 function simWeekend(){const e=cur();while(e.step<steps(e).length)simStep()}
 const INNO="double diffuser,blown floor,flexing front wing,tuned mass damper,stalling rear wing,ride height trick,exhaust-blown diffuser,porpoising fix,radical sidepod concept,dual-axis steering,underfloor vortex trick,brake-heat recovery,interlinked suspension,slotted floor edge".split(',');
@@ -860,6 +976,7 @@ function develop(){
  for(const t of act){if(t.nx)continue;
   if(R()<.01+Math.min(t.bud,130)/130*.02){const g=+rnd(2.5,6.5).toFixed(2),n=pick(INNO.filter(x=>!S.inno.some(v=>v.y===y&&v.n===x)))||pick(INNO);
    S.inno.push({id:S.nid++,n,tm:t.id,g,y,r,age:0,have:{[t.id]:g},ban:0});t.car+=g;N(`${t.name} unveil a ${n}, worth about ${(g*sPerPt).toFixed(2)}s a lap`)}}
+ rumours(N,r);
 }
 function nextRound(){if(S.round<S.cal.length-1){develop();S.round++;S.ui.sess=null}else endSeason()}
 function simSeason(){S.pending=null;A=null;while(S.phase==='wk'){simWeekend();nextRound()}}
@@ -967,6 +1084,7 @@ function newSeason(){
  for(const d of S.drivers){if(d.st==='ret'||d.st==='jr')continue;
   const old=d.age>=34&&R()<.15+(d.age-34)*.18,gone=d.st==='fa'&&(d.faY>=2||(ovr(d)<72&&d.age>28&&R()<.5));
   if(old||gone){const t=T(d.tm);d.st='ret';d.tm=null;if(ovr(d)>=80||d.ct||d.cw>2||t)N('o',`${dname(d)} retires at ${d.age}${d.ct?`, a ${d.ct}-time champion`:d.cw?` with ${d.cw} career win${d.cw>1?'s':''}`:''}`)}}
+ for(const d of S.drivers)if(d.st==='race'&&!d.sub&&d.until<y&&R()<renewOdds(d))sign(d,T(d.tm),y+ri(0,2));
  for(const d of S.drivers)if(d.st==='race'&&d.until<y)release(d);
  // a relationship that has broken down ends early, contract or not
  for(const d of S.drivers)if(d.st==='race'&&(d.mood??60)<32&&R()<.6){const t=T(d.tm);release(d);N('t',`${dname(d)} and ${t?.name} part ways a year early after a season of friction`)}
@@ -975,8 +1093,8 @@ function newSeason(){
  const byAtt=active().sort((a,b)=>att(b)-att(a));
  for(const t of byAtt.slice(0,6)){
   const mine=S.drivers.filter(d=>d.tm===t.id&&d.st==='race').sort((a,b)=>ovr(a)-ovr(b));if(mine.length<2)continue;
-  const w=mine[0],cand=S.drivers.filter(d=>d.st==='race'&&d.tm!==t.id&&att(T(d.tm))<att(t)&&ovr(d)>ovr(w)+4).sort((a,b)=>ovr(b)-ovr(a))[0];
-  if(cand&&R()<.4+((cand.mood??60)<40?.3:0)){const from=T(cand.tm);release(w);N('t',`${t.name} buy ${dname(cand)} out of a ${from.name} contract; ${dname(w)} is released`);sign(cand,t,y+ri(1,3),true);cand.prev=t.id}
+  const w=mine[0],cand=S.drivers.filter(d=>d.st==='race'&&d.tm!==t.id&&att(T(d.tm))<att(t)&&ovr(d)>ovr(w)+4).sort((a,b)=>(ovr(b)+(rumLast(b.id,t.id)?3:0))-(ovr(a)+(rumLast(a.id,t.id)?3:0)))[0];
+  if(cand&&R()<.4+((cand.mood??60)<40?.3:0)+(rumLast(cand.id,t.id)?.2:0)){const from=T(cand.tm);release(w);N('t',`${t.name} buy ${dname(cand)} out of a ${from.name} contract; ${dname(w)} is released`);sign(cand,t,y+ri(1,3),true);cand.prev=t.id}
  }
  // junior ladder: Apex front-runners graduate, Velo front-runners step up, the rest stay or drop out
  for(const d of S.drivers)if(d.st==='fa')d.faY++;
@@ -986,14 +1104,15 @@ function newSeason(){
  for(const t of byAtt.slice(0,6)){
   const mine=S.drivers.filter(d=>d.tm===t.id&&d.st==='race').sort((a,b)=>ovr(a)-ovr(b));if(mine.length<2)continue;
   const ac=S.drivers.filter(d=>d.st==='race'&&d.acad===t.id&&d.tm!==t.id&&ovr(d)>=ovr(mine[0])-1).sort((a,b)=>ovr(b)-ovr(a))[0];
-  if(ac&&R()<.65){const from=T(ac.tm);release(mine[0]);N('t',`${t.name} call up academy driver ${dname(ac)} from ${from?.name}; ${dname(mine[0])} is released`);sign(ac,t,y+ri(1,3),true)}
+  if(ac&&R()<.65+(rumLast(ac.id,t.id)?.15:0)){const from=T(ac.tm);release(mine[0]);N('t',`${t.name} call up academy driver ${dname(ac)} from ${from?.name}; ${dname(mine[0])} is released`);sign(ac,t,y+ri(1,3),true)}
  }
  for(let pass=0;pass<4;pass++)for(const t of byAtt.filter(t=>t.act)){
   while(seats(t)<2){const pool=S.drivers.filter(d=>d.st==='fa');
-   const sc=d=>ovr(d)+rnd(0,5)+(d.pop??30)*(t.bud<100?.06:.02)+(t.bud<80?(d.pot-d.pace)*.25-(ovr(d)>88?8:0):0)-(d.age>35?4:0)+(d.prev===t.id?2:0)+(d.acad&&d.acad!==t.id&&byAtt.indexOf(t)>=byAtt.length/2?5:0);
+   const sc=d=>ovr(d)+rnd(0,5)+(d.pop??30)*(t.bud<100?.06:.02)+(t.bud<80?(d.pot-d.pace)*.25-(ovr(d)>88?8:0):0)-(d.age>35?4:0)+(d.prev===t.id?2:0)+(rumLast(d.id,t.id)?6:0)+(d.acad&&d.acad!==t.id&&byAtt.indexOf(t)>=byAtt.length/2?5:0);
    let best=null,bs=-1e9;for(const d of pool){const s=sc(d);if(s>bs){bs=s;best=d}}
    if(!best)best=mkDriver({age:ri(20,27),pace:rnd(66,76),race:rnd(60,72),cons:rnd(60,74)});
-   sign(best,t,y+ri(0,2))}}
+   sign(best,t,y+ri(1,2))}}
+ settleRumours(N);
  // academies sign new juniors; the Velo Cup is topped up with 16 and 17 year olds
  for(const t of active().sort((a,b)=>att(b)-att(a)).slice(0,5)){const mem=S.drivers.filter(d=>d.acad===t.id&&d.st!=='ret').length;
   for(let k=mem;k<2;k++){const c=S.drivers.filter(d=>d.st==='jr'&&!d.acad).sort((a,b)=>(b.pot+rnd(0,6))-(a.pot+rnd(0,6)))[0];if(!c)break;c.acad=t.id;N('a',`${t.name} sign ${dname(c)} (${c.age}, ${SER[c.ser]}) to their junior academy`)}}
@@ -1145,6 +1264,7 @@ function vProf(){const [k,v]=S.ui.prof.split(':'),id=+v,x=`<button class="btn x"
     return `<h3>Personality: ${persona(d)}</h3>${tb('Patient','Aggressive',d.aggr??50)}${tb('Self-first','Team player',d.team??50)}${tb('Reserved','Outspoken',d.media??50)}${d.st==='race'?`<p class="sub" style="margin-top:6px">Relationship with ${esc(t?.name||'the team')}: <b>${md>72?'Strong':md>50?'Good':md>35?'Strained':'Breaking down'}</b></p>`:''}`})()}
    ${(()=>{const fe=Object.entries(S.riv||{}).filter(([k,r])=>r.h>=20&&k.split('-').map(Number).includes(d.id)).sort((a,b)=>b[1].h-a[1].h).slice(0,3);
     return fe.length?`<h3>Rivalries</h3>${fe.map(([k,r])=>{const o=D(k.split('-').map(Number).find(x=>x!==d.id));return `<div>${o?dLabel(o):'?'} <span class="sub">${r.h>=60?'bitter feud':r.h>=40?'feud':'tension'}, ${r.n} clash${r.n>1?'es':''}; ${esc(r.last||'')}</span></div>`}).join('')}`:''})()}
+   ${(()=>{const rm=(S.rum||[]).filter(x=>x.d===d.id).slice(0,3);return rm.length?`<h3>Rumours</h3>${rm.map(x=>`<div><span class="sub">${x.y} R${x.r}</span> ${esc(x.txt)} <span class="sub">${x.st==='open'?'(open)':x.st==='true'?'(came true)':'(wide of the mark)'}</span></div>`).join('')}`:''})()}
    ${(()=>{const pr=(S.press||[]).filter(x=>x.id===d.id).slice(0,4);return pr.length?`<h3>In the press</h3>${pr.map(x=>`<div><span class="sub">${x.y} R${x.r}</span> ${esc(x.t)}</div>`).join('')}`:''})()}
    ${d.awd?.length?`<p style="margin:0 0 8px">${d.awd.slice(-4).reverse().map(a=>`<span class="tag">${esc(a)}</span>`).join(' ')}</p>`:''}
    ${(()=>{const h=h2h(d.id);if(!h)return '';const m=D(h.id);return `<h3>${S.year} vs team-mate ${m?esc(dname(m)):''}</h3><div class="h2h"><div><span class="sub">Qualifying</span><br><b>${h.q[0]} – ${h.q[1]}</b></div><div><span class="sub">Races (both finished)</span><br><b>${h.r[0]} – ${h.r[1]}</b></div></div>`})()}
@@ -1210,7 +1330,7 @@ function vWeek(){
   <h3 style="margin-top:16px">Past winners here</h3>${tw.length?tw.slice(0,5).map(w=>`<div>${w.y} · ${sw(T(w.tm)?.color||'#888')}${dLabel(D(w.id))}</div>`).join(''):'<div style="color:#c3c5ca">First visit this era</div>'}</div>`;
  const side=S.pending?`<ol class="tower" id="side"><li class="hd">Lights out</li></ol>`:facts;
  const done=st.filter((k,i)=>i<e.step);const sess=S.pending?null:(S.ui.sess&&done.includes(S.ui.sess)?S.ui.sess:done[done.length-1]);
- const res=sess?`<div class="row" style="justify-content:space-between;margin-top:26px"><h2 style="margin:0">${S.year} ${esc(tr.name)} ${SNAME[sess].toLowerCase()==='grand prix'?'Grand Prix':SNAME[sess].toLowerCase()}</h2><div class="seg" role="group" aria-label="Session">${done.map(k=>`<button class="btn ${k===sess?'on':''}" data-a="sess" data-v="${k}">${SNAME[k]}</button>`).join('')}</div></div>${sess==='q'&&e.q.some(x=>x.dnq)?`<p class="sub">${e.q.filter(x=>x.dnq).length} cars failed to make the ${G}-car grid.</p>`:''}${sess!=='q'&&e.rep?.[sess]?`<div class="report"><p class="hl">${e.rep[sess][0]}</p><ul>${e.rep[sess].slice(1).map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}${sess!=='q'&&e.press?.[sess]?`<p class="press"><span>In the press</span>${esc(e.press[sess])}</p>`:''}${sess!=='q'&&e.quo?.[sess]?.length?`<div class="quotes">${e.quo[sess].map(q=>{const d=D(q.id);return `<blockquote>"${esc(q.txt)}"<span>${d?esc(dname(d))+', '+esc(T(d.tm)?.name||''):''}</span></blockquote>`}).join('')}</div>`:''}${rTable(e[sess],sess)}`:'';
+ const res=sess?`<div class="row" style="justify-content:space-between;margin-top:26px"><h2 style="margin:0">${S.year} ${esc(tr.name)} ${SNAME[sess].toLowerCase()==='grand prix'?'Grand Prix':SNAME[sess].toLowerCase()}</h2><div class="seg" role="group" aria-label="Session">${done.map(k=>`<button class="btn ${k===sess?'on':''}" data-a="sess" data-v="${k}">${SNAME[k]}</button>`).join('')}</div></div>${sess==='q'&&e.q.some(x=>x.dnq)?`<p class="sub">${e.q.filter(x=>x.dnq).length} cars failed to make the ${G}-car grid.</p>`:''}${sess!=='q'&&e.rep?.[sess]?`<div class="report"><p class="hl">${e.rep[sess][0]}</p><ul>${e.rep[sess].slice(1).map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}${sess!=='q'&&e.press?.[sess]?`<p class="press"><span>In the press</span>${esc(e.press[sess])}</p>`:''}${sess!=='q'&&e.qa&&sess==='r'&&e.qa?.length?`<h3 style="margin:16px 0 4px">Press conference</h3><div class="quotes">${e.qa.map(x=>{const d=D(x.id);return `<blockquote><span style="margin:0 0 4px;font-style:italic">Q: ${esc(x.q)}</span>"${esc(x.a)}"<span>${d?esc(dname(d))+', '+esc(T(d.tm)?.name||''):''}</span></blockquote>`}).join('')}</div>`:''}${e.quo?.[sess]?.length?`<div class="quotes">${e.quo[sess].map(q=>{const d=D(q.id);return `<blockquote>"${esc(q.txt)}"<span>${d?esc(dname(d))+', '+esc(T(d.tm)?.name||''):''}</span></blockquote>`}).join('')}</div>`:''}${rTable(e[sess],sess)}`:'';
  const lcv=sess&&sess!=='q'&&e.lc?.[sess]?`<h2>Lap chart</h2><p class="sub">Position at the end of every lap. Bold lines are the points finishers${S.fav?' and your team':''}; hover a line to pick it out.${e.lc[sess].wl.includes('1')?' Blue bands are rain.':''}${e.lc[sess].sc.length?' Yellow bands are safety car laps.':''}</p><div class="lcw" id="lcw" data-k="${sess}"><svg id="lc"></svg></div>`:'';
  const pn=e.step===0&&!S.pending&&S.rn?.length?`<h2>Paddock news since the last round</h2><ul class="news">${S.rn.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
  return `<div class="wkh"><div><h1>${esc(tr.name)}</h1><p class="sub">Round ${S.round+1} of ${S.cal.length} · ${esc(tr.place)} · ${e.sp?'Sprint weekend':'Standard weekend'}</p></div><div class="chips">${chips}${(e.pf||'std')!=='std'?`<span class="chip${e.pf==='crown'?' warn':''}" title="${esc(fmt(e).d)}">${fmt(e).n}</span>`:''}${ent>G?`<span class="chip warn">${ent} entries for ${G} grid slots</span>`:''}</div></div>
@@ -1242,6 +1362,8 @@ function how(){return `<details class="how"><summary>How the league works</summa
  <li>Breakthroughs are rare (about one team in fifty each round) and worth 0.1 to 0.26s a lap, enough to lift a midfield car to the front. Rivals copy them over the following rounds, and stewards sometimes ban one outright.</li>
  <li>Late in the season, teams out of the fight may stop work on the current car and switch to next year's, giving up pace now for a head start next season.</li>
  <li>Parity: prize money is flatter than spending, development spend is capped at 130M, and every car regresses a little toward the field average each winter. Every fourth season new regulations reshuffle the order.</li>
+ <li>Contracts and rumours: most expiring contracts are renewed. A driver leaves when they're clearly too good for the team, the relationship has gone sour, they're ageing or off the pace, or a loan ends. New deals run two or three seasons. Between rounds the paddock spreads rumours built from the same market pressures, so about a third come true; see the Rumour mill under Driver market.</li>
+ <li>Press conferences: after each race the media question two drivers whose situation makes a story (title fight, team-mate gap, contract year, rumours, feuds, reliability, slumps, rookies, veterans, upgrades). Outspoken answers about the team strain the relationship and can start new rumours.</li>
  <li>Stewards: contact during an overtake can end in a puncture, a broken wing or a crash, and the stewards decide whether it was a racing incident or someone's fault (5 or 10 second penalty). Four track-limits strikes, an unsafe pit release, or going over the engine allocation (grid penalty) also cost drivers. Penalties are applied at the flag. Very rarely a car fails scrutineering and is disqualified.</li>
  <li>Feuds: every clash between two drivers, and every ignored team order, adds heat to that pairing. Hot rivalries race each other harder, collide more often and dominate the headlines. See the Paddock section under Standings.</li>
  <li>Struggling teams are usually sold rather than closed: about two times in three a buyer takes over the entry, as an investment group, a title sponsor or a manufacturer (which brings a new budget, a new name and often new colours). Healthy midfield teams get takeover offers too. Teams fold only when no buyer is found, and new entrants fill the gaps. Team profiles list former names.</li>
@@ -1293,11 +1415,14 @@ function vTeams(){
  ${techRace()}${gone.length?`<h2>Former teams</h2><div class="scroll"><table><thead><tr><th>Team</th><th class="n">Seasons</th><th class="n">Best finish</th><th class="n">Wins</th></tr></thead><tbody>${gone.map(t=>`<tr><td>${tLabel(t)}</td><td class="n">${t.since} to ${t.left}</td><td class="n">${t.hist.length?'P'+Math.min(...t.hist.map(h=>h.pos)):''}</td><td class="n">${t.tw||''}</td></tr>`).join('')}</tbody></table></div>`:''}`}
 function vMarket(){
  const k=S.ui.mk,live=S.drivers.filter(d=>d.st!=='ret');
- const sets={all:['All drivers',live.filter(d=>d.st==='race')],fa:['Free agents',live.filter(d=>d.st==='fa')],jr:['Junior series',live.filter(d=>d.st==='jr')],ex:[`Contracts ending ${S.year}`,live.filter(d=>d.st==='race'&&d.until<=S.year)],news:['Transfer news',null]};
+ const sets={all:['All drivers',live.filter(d=>d.st==='race')],fa:['Free agents',live.filter(d=>d.st==='fa')],jr:['Junior series',live.filter(d=>d.st==='jr')],ex:[`Contracts ending ${S.year}`,live.filter(d=>d.st==='race'&&d.until<=S.year)],news:['Transfer news',null],rum:['Rumour mill',null]};
  const seg=`<div class="seg" role="group" aria-label="Market view">${Object.entries(sets).map(([id,[l,a]])=>`<button class="btn ${id===k?'on':''}" data-a="mk" data-v="${id}">${l}${a?` (${a.length})`:''}</button>`).join('')}</div>`;
  if(k==='jr'){const tb=ser=>{const l=jrStand(ser);return `<h2>${SER[ser]}</h2><p class="sub">${ser==='A'?'The final step: the top three graduate each year, along with academy drivers inside the top six, who are often placed at smaller teams.':'The entry series for 16 and 17 year olds. The top six move up to the Apex Series.'} ${l[0]?.jn||0} rounds run.</p><div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Driver</th><th class="n">Age</th><th class="n">Pts</th><th class="n">Wins</th><th class="n">Overall</th><th class="n">This year</th><th class="n">Potential</th><th>Academy</th></tr></thead><tbody>
   ${l.map((d,i)=>{const dv=ovr(d)-(d.o0??ovr(d));return `<tr${d.acad&&d.acad===S.fav?' class="fav"':''}><td class="n">${i+1}</td><td>${dLabel(d)}${d.sub?'<span class="tag">Subbing in Gridlock</span>':''}</td><td class="n">${d.age}</td><td class="n"><b>${d.jp}</b></td><td class="n">${d.jw||''}</td><td class="n">${ovr(d).toFixed(0)}</td><td class="n">${dv>=.05?'+'+dv.toFixed(1):''}</td><td class="n">${d.pot.toFixed(0)}</td><td>${d.acad?tLabel(T(d.acad)):''}</td></tr>`}).join('')}</tbody></table></div>`};
   return `<h1>Driver market</h1>${seg}${tb('A')}${tb('V')}`}
+ if(k==='rum'){const l=S.rum||[],done=l.filter(x=>x.st!=='open'),hit=done.filter(x=>x.st==='true').length,lab={poach:'Poach',recall:'Academy recall',free:'Contract year',stay:'New deal',unrest:'Unrest',gossip:'Gossip'};
+  return `<h1>Driver market</h1>${seg}<p class="sub">What the paddock is saying between rounds. Most rumours come from real market pressure (a top team eyeing an upgrade, a driver out of contract, a falling-out), so many come true over the winter; some are just gossip.${done.length?` So far ${hit} of ${done.length} settled rumours turned out right (${Math.round(hit/done.length*100)}%).`:''}</p>
+  ${l.length?`<div class="scroll"><table><thead><tr><th class="n">Year</th><th class="n">Round</th><th>Type</th><th>Rumour</th><th>Outcome</th></tr></thead><tbody>${l.slice(0,80).map(x=>`<tr><td class="n">${x.y}</td><td class="n">${x.r}</td><td><span class="tag">${lab[x.k]||x.k}</span></td><td style="white-space:normal">${esc(x.txt)}</td><td>${x.st==='open'?'<span class="sub">Open</span>':x.st==='true'?'<b>Came true</b>':'<span class="sub">Wide of the mark</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">No rumours yet. They start a few rounds into the season.</p>'}`}
  if(k==='news'){const n=S.news.filter(x=>x.k==='t'||x.k==='o'||x.k==='a'||x.k==='g');return `<h1>Driver market</h1>${seg}${n.length?`<ul class="news">${n.slice(0,120).map(x=>`<li><b>${x.y}</b>${esc(x.t)}</li>`).join('')}</ul>`:'<p class="sub">The market opens at the end of the season. Moves, buyouts and retirements will appear here.</p>'}`}
  const list=sets[k][1].sort((a,b)=>ovr(b)-ovr(a));
  return `<h1>Driver market</h1><p class="sub">Contracts run out at the end of their final season. Top teams pick first, can buy out midfield stars, and cash-poor teams gamble on cheap high-potential rookies.</p>${seg}
