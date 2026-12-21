@@ -20,5 +20,6 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - The league has a back story: veteran drivers and established teams start with career wins and titles.
 - Race strategy: soft, medium and hard tyres with different pace, wear and a cliff past their life. Pit walls optimise one- to three-stop strategies per track and pick with an error that shrinks with their rating. Undercuts, covering stops, cheap safety-car stops and weather calls rebuild plans mid-race. Tyre stints show in the timing tower and results.
 - Team orders: late in the season, a team swaps its drivers when the one behind is still in the title fight and the one ahead isn't. Drivers still in contention themselves sometimes refuse. At any time a team may let a clearly faster driver past to chase the car ahead, and the place is handed back if the pass does not come within six laps. Late in the season, drivers out of the title race defend harder against their team-mate's rival.
+- Driver personalities: aggression (more passes, more crashes), team play (obeying team orders) and media style (post-race quotes). Moving over, refusing orders, losing to a team-mate and breakdowns wear down a driver's relationship with the team, which can end a contract early or make the driver easier to poach.
 
 Saves live in the browser's localStorage.

@@ -128,6 +128,8 @@ details.how li{margin-bottom:6px;max-width:75ch}
 .h2h{display:flex;gap:24px;flex-wrap:wrap;margin:6px 0}.h2h b{font-size:22px}
 .tyc{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;font-size:10px;font-weight:800;color:#111;vertical-align:-3px;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.35)}
 .tys{white-space:nowrap}.tys .tyc{margin:0 2px 0 6px}.tys .tyc:first-child{margin-left:0}
+.quotes{margin:14px 0 0;display:grid;gap:8px}.quotes blockquote{margin:0;padding:8px 14px;background:var(--card);border-radius:8px}.quotes blockquote span{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+.trait{display:grid;grid-template-columns:90px minmax(0,1fr) 90px;gap:10px;align-items:center;font-size:13px;color:var(--mut);margin:5px 0}.trait div{height:8px;border-radius:4px;background:var(--line);position:relative}.trait div b{position:absolute;top:-3px;width:14px;height:14px;border-radius:50%;background:var(--ink);transform:translateX(-50%)}.trait span:last-child{text-align:right}
 </style>
 </head>
 <body>
@@ -288,7 +290,11 @@ const dLabel=d=>d?`${flag(d.nat)}<button class="link" data-a="prof" data-v="d:${
 
 function uniqCode(last){const L=last.toUpperCase().replace(/[^A-Z]/g,'');const used=new Set(S.drivers.filter(d=>d.st!=='ret').map(d=>d.code));
  const c=[L.slice(0,3),L[0]+L.slice(2,4),L.slice(0,2)+L[L.length-1],L[0]+L[1]+'X'];for(const x of c)if(!used.has(x))return x;return L.slice(0,2)+ri(1,9)}
-function mkDriver(o){let rg,last,first;for(let k=0;k<40;k++){rg=pickReg();last=pick(rg.l);first=pick(rg.f);const l2=last,f2=first;if(!S.drivers.some(x=>x.st!=='ret'&&(x.last===l2&&(x.first===f2||k<20))))break}const d={id:S.nid++,first,last,nat:pick(rg.n),age:ri(20,33),pace:70,race:70,cons:70,pot:80,tm:null,until:0,st:'fa',faY:0,prev:null,cw:0,cp:0,ct:0,cs:0,hist:[],jp:0,jw:0,jn:0,...o};d.code=uniqCode(d.last);d.o0=ovr(d);d.pot=Math.max(d.pot,d.pace);S.drivers.push(d);return d}
+const trait=()=>Math.round(clamp(50+gauss()*18,5,95));
+// a one- or two-word label for the mix of traits, for tables and profiles
+function persona(d){const a=d.aggr??50,t=d.team??50,m=d.media??50;
+ return a>70&&t<38?'Lone wolf':m>70&&a>62?'Firebrand':a>70?'Hard charger':t>72&&a<45?'Loyal wingman':m>72?'Showman':m<30&&a<42?'Ice-cold':t>72?'Team player':t<30?'Self-first':a<30?'Calculated':'Balanced'}
+function mkDriver(o){let rg,last,first;for(let k=0;k<40;k++){rg=pickReg();last=pick(rg.l);first=pick(rg.f);const l2=last,f2=first;if(!S.drivers.some(x=>x.st!=='ret'&&(x.last===l2&&(x.first===f2||k<20))))break}const d={id:S.nid++,first,last,nat:pick(rg.n),age:ri(20,33),pace:70,race:70,cons:70,pot:80,tm:null,until:0,st:'fa',faY:0,prev:null,cw:0,cp:0,ct:0,cs:0,hist:[],jp:0,jw:0,jn:0,aggr:trait(),team:trait(),media:trait(),mood:60,...o};d.code=uniqCode(d.last);d.o0=ovr(d);d.pot=Math.max(d.pot,d.pace);S.drivers.push(d);return d}
 function mkJunior(ser='V'){const a=ser==='A',p=a?rnd(68,81):rnd(60,75);return mkDriver({age:a?ri(18,21):ri(16,17),pace:p,race:rnd(52,72)+(a?4:0),cons:rnd(52,74)+(a?4:0),pot:clamp(p+rnd(4,24),68,99),st:'jr',ser,jcar:rnd(-2.5,2.5)})}
 const SER={V:'Velo Cup',A:'Apex Series'};
 function teamName(){const used=new Set(S.teams.map(t=>t.name.split(' ')[0]));const f=TNAME.filter(n=>!used.has(n));return (f.length?pick(f):pick(TNAME)+' '+ri(2,9))+' '+pick(TSUF)}
@@ -321,7 +327,7 @@ function newGame(){
  for(const t of S.teams){t.nat=t.nat||natPick();chooseFuel(t,S.cal)}
 }
 const seats=t=>S.drivers.filter(d=>d.tm===t.id&&d.st==='race').length;
-function sign(d,t,until,quiet){const was=d.tm;d.tm=t.id;d.st='race';d.until=until;d.faY=0;if(d.acad===t.id){d.grad=t.id;d.acad=null}
+function sign(d,t,until,quiet){const was=d.tm;if(was!==t.id)d.mood=60;d.tm=t.id;d.st='race';d.until=until;d.faY=0;if(d.acad===t.id){d.grad=t.id;d.acad=null}
  if(!quiet&&S.offN&&d.acad&&d.acad!==t.id&&was!==t.id)S.offN.push(['t',`${dname(d)} joins ${t.name} on loan from the ${T(d.acad)?.name} academy (until ${until})`]);
  else if(!quiet&&S.offN){if(was===t.id)S.offN.push(['t',`${dname(d)} re-signs with ${t.name} until ${until}`]);else S.offN.push(['t',`${dname(d)} joins ${t.name}${d.prev?'':' as a rookie'} (until ${until})`])}d.prev=t.id}
 function release(d){d.tm=null;d.st='fa'}
@@ -399,13 +405,13 @@ function simRace(e,sprint){
   if(sprint)cp=laps<=LF.s?'s':'m';
   else if(wet){cp='i';if(laps>LF.i)plan=[{l:Math.round(laps/2),cp:'i'}]}
   else({cp,plan,seq}=pickStrat(e.t,i+1,q,laps));
-  const fs=fuelSave(tr,t.fuel||'B',d.cons,sprint);return{q,cp,seq,sts:[[cp,0]],ty:wet?'I':'S',mm:0,fs,fc:CB[t.fuel||'B']*ls+fs,id:g.id,tm:g.tm,code:d.code,g:i,p:perf(d,t,wet,e),sd:sdOf(d,false)*ls,rc:d.race,cons:d.cons,rel:t.rel,T:[0],pit:{},plan,age:0,out:0,dnfF:0,cum:0,best:1e9,st:'run'}});
+  const fs=fuelSave(tr,t.fuel||'B',d.cons,sprint);return{ag:d.aggr??50,tp:d.team??50,q,cp,seq,sts:[[cp,0]],ty:wet?'I':'S',mm:0,fs,fc:CB[t.fuel||'B']*ls+fs,id:g.id,tm:g.tm,code:d.code,g:i,p:perf(d,t,wet,e),sd:sdOf(d,false)*ls,rc:d.race,cons:d.cons,rel:t.rel,T:[0],pit:{},plan,age:0,out:0,dnfF:0,cum:0,best:1e9,st:'run'}});
  const ev=[],scs=[];let sc=0,scA=0;
  // Turn 1 on lap 1: the whole field arrives together, so this is where most crashes happen.
  // Risk rises in the packed midfield, with tight first corners, low-grip street tracks and rain.
  const t1Risk=clamp(.32+(1-tr.ov)*.25+(tr.type==='Street'?.1:0)+(wet?.2:0),0,.85),hit=new Set();let t1trig=false;
  if(R()<t1Risk&&cars.length>6){
-  const w=cars.map(c=>(c.g>=3&&c.g<=cars.length-3?1.4:.6)*(1.3-c.cons/100));let x=R()*w.reduce((a,b)=>a+b,0),k=0;while(x>(w[k]||0)&&k<cars.length-1){x-=w[k];k++}
+  const w=cars.map(c=>(c.g>=3&&c.g<=cars.length-3?1.4:.6)*(1.3-c.cons/100)*(1+(c.ag-50)/100));let x=R()*w.reduce((a,b)=>a+b,0),k=0;while(x>(w[k]||0)&&k<cars.length-1){x-=w[k];k++}
   const n=R()<.45?2:R()<.6?3:R()<.6?4:5,first=Math.max(0,k-Math.floor(n/2));
   const inv=cars.slice(first,first+n);
   ev.push({t:t1*base*.95,txt:`Turn 1 chaos: ${inv.map(c=>c.code).join(', ')} tangle`,k:'t1'});
@@ -434,7 +440,7 @@ function simRace(e,sprint){
   for(const c of run)c.c0=c.cum;
   let m1=-1e9,m2=-1e9,ah=null,trig=false;
   for(const c of run){
-   const mech=(1-c.rel)*1.1/laps,cr=(isSC?.15:1)*(100-c.cons)*.00004*tr.len/5*(w?3:1)*(c.ty==='S'&&w?2:1)*(lap===1?1.5:1),x=R();
+   const mech=(1-c.rel)*1.1/laps,cr=(isSC?.15:1)*(1+(c.ag-50)/120)*(100-c.cons)*.00004*tr.len/5*(w?3:1)*(c.ty==='S'&&w?2:1)*(lap===1?1.5:1),x=R();
    if(x<mech+cr){c.st='dnf';c.out=lap;c.dnfF=rnd(.05,.95);c.why=x<mech?pick(['engine','gearbox','hydraulics','power unit','brakes','suspension']):'crash';
     ev.push({t:c.cum+c.dnfF*base,txt:`${c.code} retires: ${c.why}`,k:'dnf'});if(c.why==='crash'?R()<.6:R()<.15)trig=true;continue}
    let pl=0;const idx=run.indexOf(c);
@@ -467,7 +473,7 @@ function simRace(e,sprint){
    else if(c.hold===ah.id&&prop<m1+.35)fin=m1+.4+R()*.3;
    else if(prop<m1+.35&&!pl){
     const blk=TO&&TO.m[ah.id]&&!TO.m[ah.id].cont&&TO.m[ah.id].mf&&TO.m[c.id]?.cont&&ah.tm!==c.tm;
-    const adv=m1+.35-prop,pr=clamp(tr.ov*(.1+adv*.45)*(1+(c.rc-ah.rc)/120)*(w?1.15:1),0,.85)*(blk?.4:1);
+    const adv=m1+.35-prop,pr=clamp(tr.ov*(.1+adv*.45)*(1+(c.rc-ah.rc)/120)*(w?1.15:1),0,.85)*(blk?.4:1)*(1+(c.ag-50)/200)*(1-(ah.ag-50)/300);
     if(blk&&!ah.blkd){ah.blkd=1;const pos=run.filter(o=>o!==c&&o.st==='run'&&o.cum<=c.cum).length;ev.push({t:c.cum,txt:`${ah.code} holds up ${c.code} to help a team-mate's title bid`,k:'blk',id:ah.id,tid:c.id,pos})}
     if(R()<pr){fin=Math.min(prop,m1-.06);if(fin<m2+.3)fin=m2+.3;
      if(fin>=m1)fin=m1+.35+R()*.3;else{const pos=run.filter(o=>o!==c&&o.st==='run'&&o.cum<=c.cum).length;ev.push({t:fin-raw*.4,txt:`${c.code} passes ${ah.code}`,k:'ov',pos,id:c.id,tm:c.tm})}}
@@ -481,14 +487,14 @@ function simRace(e,sprint){
    for(let i=0;i+1<ord.length;i++){const a=ord[i],b=ord[i+1];if(a.tm!==b.tm||a.toDone||b.cum-a.cum>5||!TO.m[b.id]?.fav)continue;
     a.toDone=b.toDone=1;if(R()>TO.p)continue;const pos=i+1;
     // most drivers obey; one still chasing the title themselves is far more likely to refuse
-    if(R()>.08+(TO.m[a.id]?.cont?.3:0)){a.cum=b.cum+rnd(.3,.8);a.T[lap]=a.cum;a.hold=b.id;ev.push({t:b.cum,txt:`Team orders: ${a.code} lets ${b.code} through for P${pos}`,k:'to',ok:1,id:a.id,tid:b.id,pos})}
+    if(R()>.02+(100-a.tp)/100*.22+(TO.m[a.id]?.cont?.45*(1-a.tp/100):0)){a.cum=b.cum+rnd(.3,.8);a.T[lap]=a.cum;a.hold=b.id;ev.push({t:b.cum,txt:`Team orders: ${a.code} lets ${b.code} through for P${pos}`,k:'to',ok:1,id:a.id,tid:b.id,pos})}
     else ev.push({t:b.cum,txt:`${a.code} ignores team orders to let ${b.code} by`,k:'to',ok:0,id:a.id,tid:b.id,pos})}}
   if(!sc&&lap>3&&lap<laps-2){const ord=cars.filter(c=>c.st==='run').sort((a,b)=>a.cum-b.cum);
    for(let i=1;i+1<ord.length;i++){const a=ord[i],b=ord[i+1],t0=ord[i-1];if(a.tm!==b.tm||a.psd||b.swap||a.hold||b.hold||b.cum-a.cum>1.2)continue;
     if(TO&&(TO.m[a.id]?.fav||TO.m[b.id]?.fav))continue; // title orders take precedence
     const d=est(a)-est(b);if(d<.45||a.cum-t0.cum>d*(laps-lap)*.8)continue;
     a.psd=1;if(R()>a.q*.55)continue;
-    if(R()<.85){a.cum=b.cum+rnd(.3,.8);a.T[lap]=a.cum;a.hold=b.id;b.swap={a:a.id,t:t0.id,lap,pos:i+1};
+    if(R()>.03+(100-a.tp)/100*.26){a.cum=b.cum+rnd(.3,.8);a.T[lap]=a.cum;a.hold=b.id;b.swap={a:a.id,t:t0.id,lap,pos:i+1};
      ev.push({t:b.cum,txt:`${a.code} lets faster team-mate ${b.code} through to chase ${t0.code}`,k:'ps',id:a.id,tid:b.id,pos:i+1})}
     else ev.push({t:b.cum,txt:`${a.code} refuses to let faster team-mate ${b.code} through`,k:'ps',no:1,id:a.id,tid:b.id,pos:i+1})}
    for(const b of cars)if(b.swap){const a=cars.find(x=>x.id===b.swap.a),t0=cars.find(x=>x.id===b.swap.t);
@@ -548,6 +554,27 @@ function report(e,sim,lead0){const tr=TRACKS[e.t],res=sim.res,w=res[0];if(!w||w.
  else if(ld&&!sp){if(lead0&&ld.id!==lead0)out.push(`${esc(dname(D(ld.id)))} takes the championship lead${l2?` by ${ld.pts-l2.pts} point${ld.pts-l2.pts===1?'':'s'}`:''}.`);
   else if(l2)out.push(`${nm(D(ld.id))} leads the championship by ${ld.pts-l2.pts} from ${nm(D(l2.id))}.`)}
  return out}
+/* Post-race quotes. Tone follows the driver's media trait: outspoken (o), measured (n) or reserved (r). */
+const QT={win:{o:["We were in a different league today. Anyone who says otherwise wasn't watching.","I said this car could win. Maybe now people will listen.","That's what happens when you leave me alone to drive."],n:["Great job by the whole team. The car felt good from the first lap.","Really happy. The strategy worked and the stops were clean.","A special one. Thanks to everyone back at the factory."],r:["Good result. On to the next one.","We did our job. Nothing more to say."]},
+ gave:{o:["I moved over because I was told to. We'll be having a conversation about that.","Ask the team. I was racing for myself until the radio said otherwise."],n:["It's a team sport. I understand the call, even if it stings.","The team needed it today. I'll get my own chances."],r:["The team made a decision. I respect it.","Team call. Fine."]},
+ refused:{o:["Nobody handed me that position, so I'm not handing it to anyone.","I'm paid to race, not to be a chauffeur."],n:["I felt I had the pace to stay there. We'll talk it through internally.","In the moment I thought it was the wrong call. We'll discuss it."],r:["We'll discuss it in private.","I don't comment on radio messages."]},
+ got:{o:["I was faster, simple as that. The other car knew its job.","That's how a team should work."],n:["Big thanks to {mate}. That was real teamwork.","I owe {mate} one for that."],r:["Thanks to the team and to {mate}.","Good teamwork."]},
+ back:{o:["I gave it back because those are the rules, not because I wanted to.","I had the pace. The car just wouldn't get close enough."],n:["Fair's fair. We tried it and it didn't work.","Worth a try. I gave the place back as agreed."],r:["We tried. It didn't work.","Agreed beforehand, so I gave it back."]},
+ crash:{o:["Someone needs to look at the driving standards out there.","I'm not going to apologise for racing hard."],n:["Disappointing. I'll look at the replay before blaming anyone.","Frustrating for the team. I'll learn from it."],r:["It happens. We move on.","No comment until I've seen the footage."]},
+ mech:{o:["Again. Someone at the factory needs to fix this, because I can't do it from the cockpit.","We can't fight for anything if the car doesn't finish."],n:["Gutting for the team, we were on for a good result.","These things happen. We'll come back stronger."],r:["Reliability issue. Nothing I could do.","Unlucky."]}};
+function quote(d,k,mate){const m=d.media??50,tone=m>=65?'o':m<=35?'r':'n';return{id:d.id,k,tone,txt:pick(QT[k][tone]).replace('{mate}',mate?mate.last:'my team-mate')}}
+function talk(e,sim){const res=sim.res,out=[],used=new Set(),add=(d,k,mate)=>{if(!d||used.has(d.id)||out.length>=3)return;used.add(d.id);const q=quote(d,k,mate);out.push(q);
+  // mood: moving over hurts selfish drivers more; refusing orders or slating the team strains the relationship
+  if(k==='gave')d.mood-=(100-(d.team??50))/12;if(k==='refused')d.mood-=6;if(k==='win')d.mood+=3;if(q.tone==='o'&&(k==='gave'||k==='refused'||k==='mech'||k==='back'))d.mood-=3;d.mood=clamp(d.mood,0,100)};
+ if(sim.kind==='r')for(const x of res){const d=D(x.id);if(!d)continue;const self=(100-(d.team??50))/100,loud=(d.media??50)/100,mate=res.find(y=>y.tm===x.tm&&y.id!==x.id);
+  // weekly mood: beaten by your team-mate stings, more so for self-first drivers; breakdowns anger the outspoken
+  let dm=0;if(mate&&mate.pos<x.pos)dm-=1+2*self;else if(mate)dm+=.7;if(x.pts)dm+=.8;if(x.st==='dnf'&&!/crash/.test(x.gap))dm-=1.5+2.5*loud;d.mood=clamp((d.mood??60)+dm,0,100)}
+ const w=res[0];if(w&&w.st==='fin'&&sim.kind==='r')add(D(w.id),'win');
+ for(const v of sim.ev){if(v.pos>10)continue;
+  if(v.k==='to'||v.k==='ps'&&!v.ok&&!v.back){const a=D(v.id),b=D(v.tid);if(v.ok||(v.k==='ps'&&!v.no)){add(a,'gave',b);if(R()<.5)add(b,'got',a)}else add(a,'refused',b)}
+  if(v.k==='ps'&&v.back)add(D(v.id),'back')}
+ for(const x of res.filter(x=>x.st==='dnf'&&x.grid<=8))add(D(x.id),/crash/.test(x.gap)?'crash':'mech');
+ return out}
 function commit(e,sim){const lead0=sim.kind!=='q'?stand().dr[0]?.id:null;e[sim.kind]=sim.res;e.step++;(e.lc??={})[sim.kind]=sim.lc;
  if(sim.kind==='r')for(const x of sim.res)if(x.st==='dnf'&&/crash/.test(x.gap)&&R()<.12)injure(D(x.id),T(x.tm));
  if(sim.kind==='r'){const w=sim.res[0];if(w){(S.tw[e.t]??=[]).unshift({y:S.year,id:w.id,tm:w.tm});
@@ -555,7 +582,7 @@ function commit(e,sim){const lead0=sim.kind!=='q'?stand().dr[0]?.id:null;e[sim.k
   const R0=S.rec??={},d=D(w.id),tr=TRACKS[e.t].name,set=(k,v,better)=>{if(!R0[k]||better(v,R0[k].v))R0[k]={v,id:w.id,tm:w.tm,y:S.year,tr}};
   if(d)set('young',d.age,(a,b)=>a<b);if(d)set('old',d.age,(a,b)=>a>b);set('grid',w.grid,(a,b)=>a>b);
   const c=R0.cur;R0.cur=c&&c.id===w.id?{id:w.id,n:c.n+1}:{id:w.id,n:1};set('streak',R0.cur.n,(a,b)=>a>b)}}
- if(sim.kind!=='q'){const r=report(e,sim,lead0);if(r)(e.rep??={})[sim.kind]=r}}
+ if(sim.kind!=='q'){const r=report(e,sim,lead0);if(r)(e.rep??={})[sim.kind]=r;if(S.cal.includes(e))(e.quo??={})[sim.kind]=talk(e,sim)}}
 function simStep(){const e=cur(),k=steps(e)[e.step];if(k==='q')simQuali(e);else commit(e,simRace(e,k==='s'))}
 function simWeekend(){const e=cur();while(e.step<steps(e).length)simStep()}
 const INNO="double diffuser,blown floor,flexing front wing,tuned mass damper,stalling rear wing,ride height trick,exhaust-blown diffuser,porpoising fix,radical sidepod concept,dual-axis steering,underfloor vortex trick,brake-heat recovery,interlinked suspension,slotted floor edge".split(',');
@@ -574,6 +601,7 @@ function heal(all){const out=[];for(const d of S.drivers)if(d.st==='inj'&&(all||
  if(sub){sub.st=sub.subFrom==='fa'?'fa':'jr';sub.tm=null;sub.sub=null;if(!all)out.push(`${dname(d)} is fit again; ${dname(sub)} returns to ${sub.st==='jr'?'the '+SER[sub.ser]:'the sidelines'}`)}}return out}
 function develop(){
  const y=S.year,r=S.round+1,act=active();S.rn=[];S.inno??=[];
+ for(const d of S.drivers)if(d.st==='race')d.mood=(d.mood??60)+(60-(d.mood??60))*.04;
  const N=s=>{S.rn.push(s);S.news.unshift({y,k:'d',t:`After round ${r}: ${s}`})};
  for(const m of heal(false))N(m);for(const m of S.injN||[])N(m);S.injN=[];
  jrRound();
@@ -700,13 +728,15 @@ function newSeason(){
   const old=d.age>=34&&R()<.15+(d.age-34)*.18,gone=d.st==='fa'&&(d.faY>=2||(ovr(d)<72&&d.age>28&&R()<.5));
   if(old||gone){const t=T(d.tm);d.st='ret';d.tm=null;if(ovr(d)>=80||d.ct||d.cw>2||t)N('o',`${dname(d)} retires at ${d.age}${d.ct?`, a ${d.ct}-time champion`:d.cw?` with ${d.cw} career win${d.cw>1?'s':''}`:''}`)}}
  for(const d of S.drivers)if(d.st==='race'&&d.until<y)release(d);
+ // a relationship that has broken down ends early, contract or not
+ for(const d of S.drivers)if(d.st==='race'&&(d.mood??60)<32&&R()<.6){const t=T(d.tm);release(d);N('t',`${dname(d)} and ${t?.name} part ways a year early after a season of friction`)}
  // top teams poach
  const att=t=>t.car*.7+t.pres*.3;
  const byAtt=active().sort((a,b)=>att(b)-att(a));
  for(const t of byAtt.slice(0,6)){
   const mine=S.drivers.filter(d=>d.tm===t.id&&d.st==='race').sort((a,b)=>ovr(a)-ovr(b));if(mine.length<2)continue;
   const w=mine[0],cand=S.drivers.filter(d=>d.st==='race'&&d.tm!==t.id&&att(T(d.tm))<att(t)&&ovr(d)>ovr(w)+4).sort((a,b)=>ovr(b)-ovr(a))[0];
-  if(cand&&R()<.4){const from=T(cand.tm);release(w);N('t',`${t.name} buy ${dname(cand)} out of a ${from.name} contract; ${dname(w)} is released`);sign(cand,t,y+ri(1,3),true);cand.prev=t.id}
+  if(cand&&R()<.4+((cand.mood??60)<40?.3:0)){const from=T(cand.tm);release(w);N('t',`${t.name} buy ${dname(cand)} out of a ${from.name} contract; ${dname(w)} is released`);sign(cand,t,y+ri(1,3),true);cand.prev=t.id}
  }
  // junior ladder: Apex front-runners graduate, Velo front-runners step up, the rest stay or drop out
  for(const d of S.drivers)if(d.st==='fa')d.faY++;
@@ -865,6 +895,8 @@ function vProf(){const [k,v]=S.ui.prof.split(':'),id=+v,x=`<button class="btn x"
   return `${x}<p class="sub">${flag(d.nat)}${NAT[d.nat]?.[0]||''} · ${d.age} years old · ${esc(d.code)}</p><h2 style="margin:4px 0 6px;font-size:32px">${esc(dname(d))}</h2><p style="margin:0">${status}</p>
    ${ac?`<p style="margin:4px 0 0">Member of the ${tLabel(ac)} junior academy${t&&t!==ac?', placed here for experience':''}</p>`:gr?`<p class="sub" style="margin:4px 0 0">Graduate of the ${esc(gr.name)} academy</p>`:''}
    <div class="kpis"><div><span>Rating</span>${stars(dStars(d))}</div><div><span>Titles</span><b>${d.ct}</b></div><div><span>Wins</span><b>${d.cw+(me?.w||0)}</b></div><div><span>Podiums</span><b>${d.cp+(me?.pod||0)}</b></div><div><span>Starts</span><b>${d.cs}</b></div>${me&&d.st!=='jr'?`<div><span>${S.year} standing</span><b>P${rank}, ${me.pts} pts</b></div>`:''}</div>
+   ${(()=>{const tb=(l,r,v)=>`<div class="trait"><span>${l}</span><div><b style="left:${v}%"></b></div><span>${r}</span></div>`,md=d.mood??60;
+    return `<h3>Personality: ${persona(d)}</h3>${tb('Patient','Aggressive',d.aggr??50)}${tb('Self-first','Team player',d.team??50)}${tb('Reserved','Outspoken',d.media??50)}${d.st==='race'?`<p class="sub" style="margin-top:6px">Relationship with ${esc(t?.name||'the team')}: <b>${md>72?'Strong':md>50?'Good':md>35?'Strained':'Breaking down'}</b></p>`:''}`})()}
    ${d.awd?.length?`<p style="margin:0 0 8px">${d.awd.slice(-4).reverse().map(a=>`<span class="tag">${esc(a)}</span>`).join(' ')}</p>`:''}
    ${(()=>{const h=h2h(d.id);if(!h)return '';const m=D(h.id);return `<h3>${S.year} vs team-mate ${m?esc(dname(m)):''}</h3><div class="h2h"><div><span class="sub">Qualifying</span><br><b>${h.q[0]} – ${h.q[1]}</b></div><div><span class="sub">Races (both finished)</span><br><b>${h.r[0]} – ${h.r[1]}</b></div></div>`})()}
    ${bar('Pace',d.pace)}${bar('Racecraft',d.race)}${bar('Consistency',d.cons)}${d.age<26?bar('Potential',d.pot):''}
@@ -924,7 +956,7 @@ function vWeek(){
   <h3 style="margin-top:16px">Past winners here</h3>${tw.length?tw.slice(0,5).map(w=>`<div>${w.y} · ${sw(T(w.tm)?.color||'#888')}${dLabel(D(w.id))}</div>`).join(''):'<div style="color:#c3c5ca">First visit this era</div>'}</div>`;
  const side=S.pending?`<ol class="tower" id="side"><li class="hd">Lights out</li></ol>`:facts;
  const done=st.filter((k,i)=>i<e.step);const sess=S.pending?null:(S.ui.sess&&done.includes(S.ui.sess)?S.ui.sess:done[done.length-1]);
- const res=sess?`<div class="row" style="justify-content:space-between;margin-top:26px"><h2 style="margin:0">${S.year} ${esc(tr.name)} ${SNAME[sess].toLowerCase()==='grand prix'?'Grand Prix':SNAME[sess].toLowerCase()}</h2><div class="seg" role="group" aria-label="Session">${done.map(k=>`<button class="btn ${k===sess?'on':''}" data-a="sess" data-v="${k}">${SNAME[k]}</button>`).join('')}</div></div>${sess==='q'&&e.q.some(x=>x.dnq)?`<p class="sub">${e.q.filter(x=>x.dnq).length} cars failed to make the ${G}-car grid.</p>`:''}${sess!=='q'&&e.rep?.[sess]?`<div class="report"><p class="hl">${e.rep[sess][0]}</p><ul>${e.rep[sess].slice(1).map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}${rTable(e[sess],sess)}`:'';
+ const res=sess?`<div class="row" style="justify-content:space-between;margin-top:26px"><h2 style="margin:0">${S.year} ${esc(tr.name)} ${SNAME[sess].toLowerCase()==='grand prix'?'Grand Prix':SNAME[sess].toLowerCase()}</h2><div class="seg" role="group" aria-label="Session">${done.map(k=>`<button class="btn ${k===sess?'on':''}" data-a="sess" data-v="${k}">${SNAME[k]}</button>`).join('')}</div></div>${sess==='q'&&e.q.some(x=>x.dnq)?`<p class="sub">${e.q.filter(x=>x.dnq).length} cars failed to make the ${G}-car grid.</p>`:''}${sess!=='q'&&e.rep?.[sess]?`<div class="report"><p class="hl">${e.rep[sess][0]}</p><ul>${e.rep[sess].slice(1).map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}${sess!=='q'&&e.quo?.[sess]?.length?`<div class="quotes">${e.quo[sess].map(q=>{const d=D(q.id);return `<blockquote>"${esc(q.txt)}"<span>${d?esc(dname(d))+', '+esc(T(d.tm)?.name||''):''}</span></blockquote>`}).join('')}</div>`:''}${rTable(e[sess],sess)}`:'';
  const lcv=sess&&sess!=='q'&&e.lc?.[sess]?`<h2>Lap chart</h2><p class="sub">Position at the end of every lap. Bold lines are the points finishers${S.fav?' and your team':''}; hover a line to pick it out.${e.lc[sess].wl.includes('1')?' Blue bands are rain.':''}${e.lc[sess].sc.length?' Yellow bands are safety car laps.':''}</p><div class="lcw" id="lcw" data-k="${sess}"><svg id="lc"></svg></div>`:'';
  const pn=e.step===0&&!S.pending&&S.rn?.length?`<h2>Paddock news since the last round</h2><ul class="news">${S.rn.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
  return `<div class="wkh"><div><h1>${esc(tr.name)}</h1><p class="sub">Round ${S.round+1} of ${S.cal.length} · ${esc(tr.place)} · ${e.sp?'Sprint weekend':'Standard weekend'}</p></div><div class="chips">${chips}${ent>G?`<span class="chip warn">${ent} entries for ${G} grid slots</span>`:''}</div></div>
@@ -946,6 +978,7 @@ function how(){return `<details class="how"><summary>How the league works</summa
  <li>Undercuts: a car stuck within a second and a half of the one ahead may pit early, because fresh tyres are faster than worn ones. The car ahead can cover by pitting the next lap. Late safety cars tempt teams into a cheap stop for softs.</li>
  <li>Team orders: in the second half of the season, a team whose title contender is running just behind a team-mate who can no longer win it will usually swap them. In the last four rounds they also back the clear leader of two contenders. Most drivers obey; one still in the fight themselves often refuses.</li>
  <li>At any point in a race, a team may let a clearly faster driver (fresher tyres, quicker car-driver combination) past a team-mate to chase the car ahead. If the faster driver hasn't passed within six laps, the place is handed back. Late in the season, a driver out of the title race defends far harder against a team-mate's title rival.</li>
+ <li>Drivers have personalities. Aggressive drivers pass more but crash more and get caught up at turn 1 more often. Team players almost always obey team orders; self-first drivers often refuse. Outspoken drivers say what they think after the race. Moving over, refusing orders and public criticism wear down a driver's relationship with the team, and one that breaks down can end a contract early or make a driver easy to poach.</li>
  <li>Crashes can bring out a safety car, which bunches the field and makes pit stops cheaper, so teams often pit early under it.</li>
  <li>Points: 25-18-15-12-10-8-6-4-2-1 in the Grand Prix, 8 down to 1 in sprints.</li>
  <li>Cars develop between every round. Bigger budgets upgrade faster, but teams further behind the leader gain faster too, because known solutions are easier to copy than new ones are to invent.</li>
@@ -999,8 +1032,8 @@ function vMarket(){
  if(k==='news'){const n=S.news.filter(x=>x.k==='t'||x.k==='o'||x.k==='a'||x.k==='g');return `<h1>Driver market</h1>${seg}${n.length?`<ul class="news">${n.slice(0,120).map(x=>`<li><b>${x.y}</b>${esc(x.t)}</li>`).join('')}</ul>`:'<p class="sub">The market opens at the end of the season. Moves, buyouts and retirements will appear here.</p>'}`}
  const list=sets[k][1].sort((a,b)=>ovr(b)-ovr(a));
  return `<h1>Driver market</h1><p class="sub">Contracts run out at the end of their final season. Top teams pick first, can buy out midfield stars, and cash-poor teams gamble on cheap high-potential rookies.</p>${seg}
- ${list.length?`<div class="scroll"><table><thead><tr><th>Driver</th><th class="n">Age</th><th>Rating</th><th class="n">Overall</th><th class="n">Pace</th><th class="n">Racecraft</th><th class="n">Consistency</th><th class="n">Potential</th><th>Team</th><th class="n">Contract to</th><th class="n">Titles</th><th class="n">Wins</th></tr></thead><tbody>
- ${list.map(d=>`<tr${d.tm&&d.tm===S.fav?' class="fav"':''}><td>${dLabel(d)} <span class="sub">${esc(d.code)}</span></td><td class="n">${d.age}</td><td>${stars(dStars(d))}</td><td class="n"><b>${ovr(d).toFixed(0)}</b></td><td class="n">${d.pace.toFixed(0)}</td><td class="n">${d.race.toFixed(0)}</td><td class="n">${d.cons.toFixed(0)}</td><td class="n">${d.age<26?d.pot.toFixed(0):''}</td><td>${d.st==='jr'?'<span class="sub">Junior series</span>':tLabel(T(d.tm))}</td><td class="n">${d.st==='race'?d.until:''}</td><td class="n">${d.ct||''}</td><td class="n">${d.cw||''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Nobody here right now.</p>'}`}
+ ${list.length?`<div class="scroll"><table><thead><tr><th>Driver</th><th class="n">Age</th><th>Rating</th><th class="n">Overall</th><th class="n">Pace</th><th class="n">Racecraft</th><th class="n">Consistency</th><th class="n">Potential</th><th>Style</th><th>Team</th><th class="n">Contract to</th><th class="n">Titles</th><th class="n">Wins</th></tr></thead><tbody>
+ ${list.map(d=>`<tr${d.tm&&d.tm===S.fav?' class="fav"':''}><td>${dLabel(d)} <span class="sub">${esc(d.code)}</span></td><td class="n">${d.age}</td><td>${stars(dStars(d))}</td><td class="n"><b>${ovr(d).toFixed(0)}</b></td><td class="n">${d.pace.toFixed(0)}</td><td class="n">${d.race.toFixed(0)}</td><td class="n">${d.cons.toFixed(0)}</td><td class="n">${d.age<26?d.pot.toFixed(0):''}</td><td class="sub">${persona(d)}</td><td>${d.st==='jr'?'<span class="sub">Junior series</span>':tLabel(T(d.tm))}</td><td class="n">${d.st==='race'?d.until:''}</td><td class="n">${d.ct||''}</td><td class="n">${d.cw||''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Nobody here right now.</p>'}`}
 function vCal(){
  return `<h1>${S.year} calendar</h1><p class="sub">${S.cal.length} rounds drawn from a pool of ${TRACKS.length} circuits. Twelve core events every year, the rest rotate. Open a round for its result.</p><div class="cal" style="margin-top:16px">${S.cal.map((e,i)=>{const tr=TRACKS[e.t],w=e.r?.[0],p=e.q?.[0];
  return `<details class="${i===S.round&&S.phase==='wk'?'cur':''}"><summary>${thumb(e.t)}<div><small>Round ${i+1}${e.sp?' · Sprint':''} · ${tr.len.toFixed(1)} km · ${tr.grid}-car grid</small><b>${esc(tr.name)}</b><small>${w?`Won by ${esc(dname(D(w.id)))}`:i===S.round&&S.phase==='wk'?'Up next':'Not yet run'}</small></div></summary>
@@ -1056,7 +1089,7 @@ function start(data){
  if(!S)newGame();
  for(const d of S.drivers)if(!d.nat){const rg=REG.find(r=>r.l.includes(d.last))||pickReg();d.nat=pick(rg.n)}
  for(const t of S.teams){t.nat||=natPick();if(!t.fuel)chooseFuel(t,S.cal);t.own??=clamp(t.bud-45-t.pres*.6,4,45)}
- for(const d of S.drivers){d.hist??=[];d.jp??=0;d.jw??=0;d.jn??=0;d.o0??=ovr(d);if(d.st==='jr'&&!d.ser){d.ser=d.age>=19?'A':'V';d.jcar=rnd(-2.5,2.5)}}
+ for(const d of S.drivers){d.aggr??=trait();d.team??=trait();d.media??=trait();d.mood??=60;d.hist??=[];d.jp??=0;d.jw??=0;d.jn??=0;d.o0??=ovr(d);if(d.st==='jr'&&!d.ser){d.ser=d.age>=19?'A':'V';d.jcar=rnd(-2.5,2.5)}}
  S.ui.prof=null;
  if(S.pending)A={t:0,spd:S.ui.spd||2,play:true};
  render();
