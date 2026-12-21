@@ -24,5 +24,7 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - Media: about 3 post-race quotes per race from 17 situations, in three tones, without repeats; press headlines; a popularity rating that brings sponsor money and sways smaller teams' signings; a Fan Favourite award. Personalities shift with age.
 - Varied points: most rounds pay the top ten; deep-points rounds pay to P12, bonus rounds add pole and fastest-lap points, and crown events pay 30 for the win, down to P14, plus both bonuses. Drivers stop late for softs to chase the fastest-lap point.
 - Circuits in six styles (flowing, technical, high-speed, street, hairpin, mixed) with generated hairpins, chicanes and esses. Every corner is numbered and typed, some are named, and each has a braking zone. Crashes and overtakes happen at specific corners, weighted by type and braking, and are logged per corner: red crash glows on the map, danger zones in circuit facts, and a circuit guide on the calendar tab.
+- Stewards: overtaking contact (punctures, broken wings, crashes) judged as racing incident or blame with 5/10s penalties, track-limits strikes, unsafe releases, engine grid penalties and rare post-race disqualifications. Penalties are applied at the flag.
+- Feuds: repeated clashes and ignored team orders build heat between two drivers; hot pairs race harder, collide more and fill the headlines. A Paddock section under Standings shows feuds, the stewards' room and the season's headlines.
 
 Saves live in the browser's localStorage.
