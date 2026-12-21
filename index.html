@@ -332,9 +332,17 @@ function sign(d,t,until,quiet){const was=d.tm;if(was!==t.id)d.mood=60;d.tm=t.id;
  if(!quiet&&S.offN&&d.acad&&d.acad!==t.id&&was!==t.id)S.offN.push(['t',`${dname(d)} joins ${t.name} on loan from the ${T(d.acad)?.name} academy (until ${until})`]);
  else if(!quiet&&S.offN){if(was===t.id)S.offN.push(['t',`${dname(d)} re-signs with ${t.name} until ${until}`]);else S.offN.push(['t',`${dname(d)} joins ${t.name}${d.prev?'':' as a rookie'} (until ${until})`])}d.prev=t.id}
 function release(d){d.tm=null;d.st='fa'}
+/* Points formats. Most rounds pay the top ten. Crown events pay more and deeper, and bonus rounds add a point
+   for pole and for fastest lap (fastest lap only counts inside the top ten), which changes late-race strategy. */
+const FMT={std:{n:'Standard',d:'Top ten score'},
+ deep:{n:'Deep points',d:'Points down to P12',pts:[25,18,15,12,10,8,6,5,4,3,2,1]},
+ bonus:{n:'Bonus round',d:'Top ten score, plus a point for pole and for fastest lap',fl:1,pole:1},
+ crown:{n:'Crown event',d:'30 for the win, points down to P14, plus pole and fastest lap points',pts:[30,24,20,17,15,13,11,9,7,5,4,3,2,1],fl:1,pole:1}};
+const fmt=e=>FMT[e?.pf||'std'],fpts=e=>fmt(e).pts||PTS,fmax=e=>fpts(e)[0]+(fmt(e).fl||0)+(fmt(e).pole||0);
+function setFormats(cal){const ix=shuffle(cal.map((_,i)=>i));ix.forEach((i,k)=>cal[i].pf=k<3?'crown':k<7?'deep':k<12?'bonus':'std');return cal}
 function newCal(y){const core=TRACKS.map((t,i)=>i).filter(i=>TRACKS[i].core),rest=shuffle(TRACKS.map((t,i)=>i).filter(i=>!TRACKS[i].core)).slice(0,10);
  const order=shuffle([...core,...rest]),sp=new Set(shuffle([...Array(order.length-1)].map((_,i)=>i+1)).slice(0,6));
- return order.map((t,i)=>({t,sp:sp.has(i),wet:null,step:0,q:null,s:null,r:null}))}
+ return setFormats(order.map((t,i)=>({t,sp:sp.has(i),wet:null,step:0,q:null,s:null,r:null})))}
 const cur=()=>S.cal[S.round];
 const steps=e=>e.sp?['q','s','r']:['q','r'];
 const SNAME={q:'Qualifying',s:'Sprint',r:'Grand Prix'};
@@ -424,7 +432,7 @@ function simRace(e,sprint){
  // or, in the last four rounds, if both can but one is more than 10 points ahead. Teams grow more willing as the season goes on.
  const TO=(()=>{const idx=S.cal.indexOf(e);if(idx<0)return null;const left=S.cal.length-idx,p=left<=3?.95:clamp((idx/S.cal.length-.45)/.4,0,.85);if(p<=0)return null;
   const st=stand(),ld=st.dr[0]?.pts||0,pts=id=>st.dr.find(x=>x.id===id)?.pts||0;
-  let rem=0;S.cal.forEach((x,j)=>{if(j>idx)rem+=25+(x.sp?8:0);else if(j===idx)rem+=sprint?33:25});
+  let rem=0;S.cal.forEach((x,j)=>{if(j>idx)rem+=fmax(x)+(x.sp?8:0);else if(j===idx)rem+=fmax(x)+(sprint?8:0)});
   const m={};for(const c of cars){const mate=cars.find(o=>o.tm===c.tm&&o!==c),my=pts(c.id),cont=ld-my<=rem,mp=mate?pts(mate.id):-1,mc=mate?ld-mp<=rem:false;
    m[c.id]={cont,fav:cont&&(!mc||(left<=4&&my>mp+10))}}
   for(const c of cars){const mate=cars.find(o=>o.tm===c.tm&&o!==c);m[c.id].mf=!!(mate&&m[mate.id].fav)}
@@ -453,6 +461,8 @@ function simRace(e,sprint){
    if(lap===1&&c.dmg){pl=tr.pit+c.dmg;c.pit[1]=pl;c.age=0}
    else if(pp!==undefined&&(lap>=pp||(isSC&&pp-lap<=8&&lap>2))){pl=isSC?tr.pit*.55:tr.pit;const nx=c.plan.shift();c.cp=c.ty==='I'?'i':nx.cp;c.age=0;c.pit[lap]=pl;c.sts.push([c.cp,lap]);
     if(idx<5)ev.push({t:c.cum+lb,txt:`${c.code} pits for ${CMP[c.cp].n}s${isSC?' under the safety car':''}`,k:'pit'})}
+   else if(!sprint&&fmt(e).fl&&!isSC&&laps-lap===3&&c.ty==='S'&&!w&&idx<10&&run[idx+1]&&run[idx+1].c0-c.c0>tr.pit+4&&c.age>6&&R()<c.q){pl=tr.pit;c.cp='s';c.age=0;c.pit[lap]=pl;c.sts.push(['s',lap]);
+    ev.push({t:c.cum+lb,txt:`${c.code} pits for fresh softs to chase the fastest lap point`,k:'flc',id:c.id,pos:idx})}
    // a cheap stop under the safety car late on: fresh softs for the run to the flag
    else if(isSC&&!c.plan.length&&c.ty==='S'&&laps-lap>3&&laps-lap<=LF.s&&c.age>LF.s*.5&&R()<c.q*.8){pl=tr.pit*.55;c.cp='s';c.age=0;c.pit[lap]=pl;c.sts.push(['s',lap]);
     ev.push({t:c.cum+lb,txt:`${c.code} takes a cheap stop for softs under the safety car`,k:'pit',quiet:idx>9})}
@@ -516,9 +526,11 @@ function simRace(e,sprint){
  run.sort((a,b)=>b.done-a.done||a.fin-b.fin);
  const dnf=cars.filter(c=>c.st==='dnf').sort((a,b)=>b.out-a.out||b.dnfF-a.dnfF);
  let fl=null;for(const c of run)if(!fl||c.best<fl.best)fl=c;
- const P=sprint?SPTS:PTS,f3=v=>(v<0?'-':'+')+Math.abs(v).toFixed(3);
+ const F=fmt(e),P=sprint?SPTS:fpts(e),f3=v=>(v<0?'-':'+')+Math.abs(v).toFixed(3);
  const res=[...run,...dnf].map((c,i)=>{const fin=c.st==='run';return{id:c.id,tm:c.tm,pos:i+1,grid:c.g+1,st:fin?'fin':'dnf',pts:fin?(P[i]||0):0,fl:c===fl,
   fs:+c.fs.toFixed(2),ty:c.sts.map(([cp,l],j,a)=>[cp,(j+1<a.length?a[j+1][1]:fin?c.done:c.out)-l]).filter(x=>x[1]>0),gap:!fin?`DNF, ${c.why}`:i===0?fmtRace(c.fin):c.done<laps?`+${laps-c.done} lap${laps-c.done>1?'s':''}`:f3(c.fin-W)}});
+ if(!sprint){const top=res.slice(0,10);if(F.fl&&fl){const x=res.find(r=>r.id===fl.id);if(x&&x.st==='fin'&&top.includes(x)){x.pts+=1;x.flp=1}}
+  if(F.pole){const x=res.find(r=>r.id===e.q.find(q=>!q.dnq)?.id);if(x){x.pts+=1;x.pp=1}}}
  if(fl)ev.push({t:fl.T[fl.bl]||0,txt:`Fastest lap so far: ${fl.code} ${fmtLap(fl.best)}`,k:'fl',quiet:1});
  ev.sort((a,b)=>a.t-b.t);
  const end=Math.max(...run.map(c=>c.fin),1)+4;
@@ -545,6 +557,9 @@ function report(e,sim,lead0){const tr=TRACKS[e.t],res=sim.res,w=res[0];if(!w||w.
  if(!sp&&!e.wet&&w.ty?.length){const n=w.ty.length-1,cars2=res.filter(x=>x.st==='fin').slice(0,10),stops=cars2.map(x=>x.ty.length-1),diff=stops.filter(k=>k!==n).length;
   out.push(`${nm(wd)} won on a ${['no','one','two','three'][n]||n}-stop (${w.ty.map(x=>CMP[x[0]].n).join(', ')})${diff>=3?`; ${diff} of the top ten ran a different number of stops`:''}.`)}
  const uc=sim.ev.filter(v=>v.k==='uc'&&v.pos<6);for(const v of uc.slice(0,2)){const a=nm(D(v.id)),b=nm(D(v.tid));out.push(v.ok?`${a} jumped ${b} with an undercut.`:`${b} covered ${a}'s undercut attempt.`)}
+ if(!sp&&e.pf==='crown')out.push(`Crown event: ${fpts(e)[0]} points for the win and points paid down to P14.`);
+ {const f=res.find(x=>x.flp);if(f)out.push(`${nm(D(f.id))} takes the fastest lap bonus point${sim.ev.some(v=>v.k==='flc'&&v.id===f.id)?' after a late stop for softs':''}.`);
+  const fc=sim.ev.find(v=>v.k==='flc'&&!res.find(x=>x.id===v.id)?.flp);if(fc)out.push(`${nm(D(fc.id))} stopped late for softs to chase the fastest lap point but missed out.`)}
  const gam=sim.ev.find(v=>/gamble pays/.test(v.txt));if(gam)out.push(gam.txt+'.');
  if(!sp&&tr.thirsty){const a=active().sort((x,y)=>y.car-x.car),bot=new Set(a.slice(Math.ceil(a.length/2)).filter(t=>t.fuel==='H').map(t=>t.id)),hv=res.find(x=>x.st==='fin'&&x.pts&&bot.has(x.tm));
   if(hv)out.push(`Heavy-car gamble: ${nm(D(hv.id))} brings ${esc(T(hv.tm).name)} home P${hv.pos} on a track the light cars had to nurse.`)}
@@ -1021,7 +1036,7 @@ function rTable(res,kind){
    const d=D(x.id),t=T(x.tm);rows+=`<tr${x.dnq?' class="dnq"':fav(x)}><td class="n">${x.dnq?'DNQ':x.pos}</td><td>${dLabel(d)}</td><td>${tLabel(t)}</td>${[0,1,2].map(i=>`<td class="n">${x.q[i]?fmtLap(x.q[i]):''}</td>`).join('')}</tr>`}
   return `<div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Driver</th><th>Team</th><th class="n">Q1</th><th class="n">Q2</th><th class="n">Q3</th></tr></thead><tbody>${rows}</tbody></table></div>`}
  return `<div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Driver</th><th>Team</th><th class="n">Grid</th><th>Tyres</th><th class="n">Time / gap</th><th class="n">Pts</th></tr></thead><tbody>${res.map(x=>{const d=D(x.id),t=T(x.tm);const ch=x.grid-x.pos;
-  return `<tr${fav(x)}><td class="n">${x.st==='dnf'?'DNF':x.pos}</td><td>${dLabel(d)}${x.fl?'<span class="tag g">Fastest lap</span>':''}${x.fs>.15&&x.st==='fin'?'<span class="tag g">Saved fuel</span>':''}</td><td>${tLabel(t)}</td><td class="n">${x.grid}${x.st==='fin'&&ch?` <span class="sub">${ch>0?'▲'+ch:'▼'+(-ch)}</span>`:''}</td><td class="tys">${(x.ty||[]).map(([cp,n])=>`${tyc(cp)}${n}`).join('')}</td><td class="n">${esc(x.gap)}</td><td class="n"><b>${x.pts||''}</b></td></tr>`}).join('')}</tbody></table></div>`;
+  return `<tr${fav(x)}><td class="n">${x.st==='dnf'?'DNF':x.pos}</td><td>${dLabel(d)}${x.fl?`<span class="tag g">Fastest lap${x.flp?', +1':''}</span>`:''}${x.pp?'<span class="tag g">Pole, +1</span>':''}${x.fs>.15&&x.st==='fin'?'<span class="tag g">Saved fuel</span>':''}</td><td>${tLabel(t)}</td><td class="n">${x.grid}${x.st==='fin'&&ch?` <span class="sub">${ch>0?'▲'+ch:'▼'+(-ch)}</span>`:''}</td><td class="tys">${(x.ty||[]).map(([cp,n])=>`${tyc(cp)}${n}`).join('')}</td><td class="n">${esc(x.gap)}</td><td class="n"><b>${x.pts||''}</b></td></tr>`}).join('')}</tbody></table></div>`;
 }
 function vWeek(){
  if(S.phase==='end')return vSeasonEnd();
@@ -1036,7 +1051,7 @@ function vWeek(){
  const tw=S.tw[e.t]||[];
  const facts=`<div class="facts" id="side"><h3>Circuit facts</h3><dl>
   <dt>Type</dt><dd>${tr.type} circuit</dd><dt>Lap</dt><dd>${tr.len.toFixed(1)} km</dd><dt>Race</dt><dd>${tr.laps} laps, ${tr.dist} km</dd>${e.sp?`<dt>Sprint</dt><dd>${Math.round(tr.laps/3)} laps</dd>`:''}
-  <dt>Fuel needed</dt><dd>${tr.need} kg</dd><dt>Grid slots</dt><dd>${tr.grid}</dd><dt>Entries</dt><dd>${ent}</dd><dt>Pit stop loss</dt><dd>${tr.pit}s</dd><dt>Weather</dt><dd>${e.wet===null?`${Math.round(tr.rain*100)}% rain risk`:e.wet?'Wet':'Dry'}</dd></dl>
+  <dt>Fuel needed</dt><dd>${tr.need} kg</dd><dt>Grid slots</dt><dd>${tr.grid}</dd><dt>Entries</dt><dd>${ent}</dd><dt>Points</dt><dd>${fmt(e).d}</dd><dt>Pit stop loss</dt><dd>${tr.pit}s</dd><dt>Weather</dt><dd>${e.wet===null?`${Math.round(tr.rain*100)}% rain risk`:e.wet?'Wet':'Dry'}</dd></dl>
   <p style="margin:12px 0 0">Overtaking</p><div class="meter"><b style="width:${tr.ov*100}%"></b></div>
   <p style="margin:10px 0 2px">Fuel tanks: light ${CAP.L}, balanced ${CAP.B}, heavy ${CAP.H} kg</p><div style="color:#c3c5ca;font-size:14px">${tr.need>CAP.H?'Everyone must save fuel here.':tr.need>CAP.B?'Only heavy cars can push all race.':tr.need>CAP.L?'Light cars must save fuel.':'Short race: light cars fly.'}</div>
   <p style="margin:10px 0 0">Tyre wear</p><div class="meter"><b style="width:${(tr.deg/LS(tr.base)-.03)/.07*100}%"></b></div>
@@ -1047,7 +1062,7 @@ function vWeek(){
  const res=sess?`<div class="row" style="justify-content:space-between;margin-top:26px"><h2 style="margin:0">${S.year} ${esc(tr.name)} ${SNAME[sess].toLowerCase()==='grand prix'?'Grand Prix':SNAME[sess].toLowerCase()}</h2><div class="seg" role="group" aria-label="Session">${done.map(k=>`<button class="btn ${k===sess?'on':''}" data-a="sess" data-v="${k}">${SNAME[k]}</button>`).join('')}</div></div>${sess==='q'&&e.q.some(x=>x.dnq)?`<p class="sub">${e.q.filter(x=>x.dnq).length} cars failed to make the ${G}-car grid.</p>`:''}${sess!=='q'&&e.rep?.[sess]?`<div class="report"><p class="hl">${e.rep[sess][0]}</p><ul>${e.rep[sess].slice(1).map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}${sess!=='q'&&e.press?.[sess]?`<p class="press"><span>In the press</span>${esc(e.press[sess])}</p>`:''}${sess!=='q'&&e.quo?.[sess]?.length?`<div class="quotes">${e.quo[sess].map(q=>{const d=D(q.id);return `<blockquote>"${esc(q.txt)}"<span>${d?esc(dname(d))+', '+esc(T(d.tm)?.name||''):''}</span></blockquote>`}).join('')}</div>`:''}${rTable(e[sess],sess)}`:'';
  const lcv=sess&&sess!=='q'&&e.lc?.[sess]?`<h2>Lap chart</h2><p class="sub">Position at the end of every lap. Bold lines are the points finishers${S.fav?' and your team':''}; hover a line to pick it out.${e.lc[sess].wl.includes('1')?' Blue bands are rain.':''}${e.lc[sess].sc.length?' Yellow bands are safety car laps.':''}</p><div class="lcw" id="lcw" data-k="${sess}"><svg id="lc"></svg></div>`:'';
  const pn=e.step===0&&!S.pending&&S.rn?.length?`<h2>Paddock news since the last round</h2><ul class="news">${S.rn.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
- return `<div class="wkh"><div><h1>${esc(tr.name)}</h1><p class="sub">Round ${S.round+1} of ${S.cal.length} · ${esc(tr.place)} · ${e.sp?'Sprint weekend':'Standard weekend'}</p></div><div class="chips">${chips}${ent>G?`<span class="chip warn">${ent} entries for ${G} grid slots</span>`:''}</div></div>
+ return `<div class="wkh"><div><h1>${esc(tr.name)}</h1><p class="sub">Round ${S.round+1} of ${S.cal.length} · ${esc(tr.place)} · ${e.sp?'Sprint weekend':'Standard weekend'}</p></div><div class="chips">${chips}${(e.pf||'std')!=='std'?`<span class="chip${e.pf==='crown'?' warn':''}" title="${esc(fmt(e).d)}">${fmt(e).n}</span>`:''}${ent>G?`<span class="chip warn">${ent} entries for ${G} grid slots</span>`:''}</div></div>
  <div class="stage"><div class="cvw" id="cvw"><canvas id="cv" role="img" aria-label="Top-down view of ${esc(tr.name)}"></canvas><div class="hud" id="hud">${S.pending?'':e.q?'<span>Grid formed</span>':''}</div><div class="tick" id="tick"></div></div>${side}</div>
  <div class="ctl">${ctl}</div>${pn}${res}${lcv}${how()}`;
 }
@@ -1069,7 +1084,8 @@ function how(){return `<details class="how"><summary>How the league works</summa
  <li>Drivers have personalities. Aggressive drivers pass more but crash more and get caught up at turn 1 more often. Team players almost always obey team orders; self-first drivers often refuse. Outspoken drivers say what they think after the race. Moving over, refusing orders and public criticism wear down a driver's relationship with the team, and one that breaks down can end a contract early or make a driver easy to poach.</li>
  <li>The media: every driver has a popularity rating that rises with results, big-team airtime and outspoken quotes, and fades a little each winter. Popular drivers bring sponsor money (driver marketing), so smaller teams weigh commercial pull when signing. After each race the press runs the loudest story, and the most popular driver wins Fan Favourite. Personalities shift with age: drivers calm down after 30 and champions get more outspoken.</li>
  <li>Crashes can bring out a safety car, which bunches the field and makes pit stops cheaper, so teams often pit early under it.</li>
- <li>Points: 25-18-15-12-10-8-6-4-2-1 in the Grand Prix, 8 down to 1 in sprints.</li>
+ <li>Not every round pays the same. Most pay the top ten (25-18-15-12-10-8-6-4-2-1). Four deep-points rounds pay down to P12, five bonus rounds add a point for pole and for fastest lap (inside the top ten), and three crown events pay 30 for the win, down to P14, plus both bonus points. Where the fastest lap pays, a driver with a big enough gap behind may stop late for fresh softs to chase it. The title maths and team orders use each round's real maximum.</li>
+ <li>Standard points: 25-18-15-12-10-8-6-4-2-1 in the Grand Prix, 8 down to 1 in sprints.</li>
  <li>Cars develop between every round. Bigger budgets upgrade faster, but teams further behind the leader gain faster too, because known solutions are easier to copy than new ones are to invent.</li>
  <li>Breakthroughs are rare (about one team in fifty each round) and worth 0.1 to 0.26s a lap, enough to lift a midfield car to the front. Rivals copy them over the following rounds, and stewards sometimes ban one outright.</li>
  <li>Late in the season, teams out of the fight may stop work on the current car and switch to next year's, giving up pace now for a head start next season.</li>
@@ -1125,7 +1141,7 @@ function vMarket(){
  ${list.map(d=>`<tr${d.tm&&d.tm===S.fav?' class="fav"':''}><td>${dLabel(d)} <span class="sub">${esc(d.code)}</span></td><td class="n">${d.age}</td><td>${stars(dStars(d))}</td><td class="n"><b>${ovr(d).toFixed(0)}</b></td><td class="n">${d.pace.toFixed(0)}</td><td class="n">${d.race.toFixed(0)}</td><td class="n">${d.cons.toFixed(0)}</td><td class="n">${d.age<26?d.pot.toFixed(0):''}</td><td class="sub">${persona(d)}</td><td class="n">${Math.round(d.pop??0)}</td><td>${d.st==='jr'?'<span class="sub">Junior series</span>':tLabel(T(d.tm))}</td><td class="n">${d.st==='race'?d.until:''}</td><td class="n">${d.ct||''}</td><td class="n">${d.cw||''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Nobody here right now.</p>'}`}
 function vCal(){
  return `<h1>${S.year} calendar</h1><p class="sub">${S.cal.length} rounds drawn from a pool of ${TRACKS.length} circuits. Twelve core events every year, the rest rotate. Open a round for its result.</p><div class="cal" style="margin-top:16px">${S.cal.map((e,i)=>{const tr=TRACKS[e.t],w=e.r?.[0],p=e.q?.[0];
- return `<details class="${i===S.round&&S.phase==='wk'?'cur':''}"><summary>${thumb(e.t)}<div><small>Round ${i+1}${e.sp?' · Sprint':''} · ${tr.len.toFixed(1)} km · ${tr.grid}-car grid</small><b>${esc(tr.name)}</b><small>${w?`Won by ${esc(dname(D(w.id)))}`:i===S.round&&S.phase==='wk'?'Up next':'Not yet run'}</small></div></summary>
+ return `<details class="${i===S.round&&S.phase==='wk'?'cur':''}"><summary>${thumb(e.t)}<div><small>Round ${i+1}${e.sp?' · Sprint':''}${(e.pf||'std')!=='std'?' · '+fmt(e).n:''} · ${tr.len.toFixed(1)} km · ${tr.grid}-car grid</small><b>${esc(tr.name)}</b><small>${w?`Won by ${esc(dname(D(w.id)))}`:i===S.round&&S.phase==='wk'?'Up next':'Not yet run'}</small></div></summary>
  ${e.r?`<ol>${e.r.slice(0,10).map(x=>`<li>${sw(T(x.tm)?.color)}${dLabel(D(x.id))} <span class="sub">${esc(x.gap)}</span></li>`).join('')}</ol><p class="sub" style="margin:6px 0 0">Pole: ${esc(dname(D(p.id)))}${e.q.some(x=>x.dnq)?` · DNQ: ${e.q.filter(x=>x.dnq).map(x=>esc(D(x.id)?.code)).join(', ')}`:''}${e.wet?' · Wet race':''}</p>`:`<p class="sub" style="margin:8px 0 0">${tr.type} circuit, ${tr.len.toFixed(1)} km lap, ${tr.laps} laps (${tr.dist} km), ${tr.need} kg of fuel, ${Math.round(tr.rain*100)}% rain risk.</p>`}</details>`}).join('')}</div>`}
 function vHist(){
  const champs=S.drivers.filter(d=>d.ct||d.cw).sort((a,b)=>b.ct-a.ct||b.cw-a.cw).slice(0,15);
@@ -1179,6 +1195,7 @@ function start(data){
  for(const d of S.drivers)if(!d.nat){const rg=REG.find(r=>r.l.includes(d.last))||pickReg();d.nat=pick(rg.n)}
  for(const t of S.teams){t.nat||=natPick();if(!t.fuel)chooseFuel(t,S.cal);t.own??=clamp(t.bud-45-t.pres*.6,4,45)}
  for(const d of S.drivers){d.pop??=clamp(15+(d.cw||0)*1.2+(d.ct||0)*8+(d.media??50)*.15+rnd(-5,5),3,95);d.aggr??=trait();d.team??=trait();d.media??=trait();d.mood??=60;d.hist??=[];d.jp??=0;d.jw??=0;d.jn??=0;d.o0??=ovr(d);if(d.st==='jr'&&!d.ser){d.ser=d.age>=19?'A':'V';d.jcar=rnd(-2.5,2.5)}}
+ if(!S.cal.some(e=>e.pf))setFormats(S.cal);
  S.ui.prof=null;
  if(S.pending)A={t:0,spd:S.ui.spd||2,play:true};
  render();
