@@ -310,7 +310,10 @@ const REG=[
  {w:2,n:['THA'],f:'Krit Anan Pakorn',l:'Srisai Chaiwat Boonmee Thongchai'}].map(r=>({...r,f:r.f.split(' '),l:r.l.split(' ')}));
 const pickReg=()=>{let x=R()*REG.reduce((s,r)=>s+r.w,0);for(const r of REG){x-=r.w;if(x<0)return r}return REG[0]};
 const natPick=()=>pick(pickReg().n);
-const TNAME="Helix Vireo Sable Monarch Cobalt Ardent Falcone Granite Quasar Rook Tundra Equinox Saffron Riviera Polaris Juniper Corsair Talon Ember Keystone Mistral Obsidian Pinnacle Sirocco Velocity Wolfram Halberd Lynx Argent Bastion".split(' ');
+const TNAME="Helix Vireo Sable Monarch Cobalt Ardent Falcone Granite Quasar Rook Tundra Equinox Saffron Riviera Polaris Juniper Corsair Talon Ember Keystone Mistral Obsidian Pinnacle Sirocco Velocity Wolfram Halberd Lynx Argent Bastion Aurora Basalt Cinder Drake Elysian Fjord Gallant Harrier Ibex Jaguar Kestrel Lumen Marlin Nimbus Onyx Peregrine Quill Raptor Solstice Tempest Umbra Valiant Wyvern Zenith Arrowhead Bluebird Caravel Dynamo Everest Firefly Glacier Horizon Icarus Javelin Kodiak Lancer Meteor Nomad Orca Phoenix Ranger Sabre Titan Vortex".split(' ');
+// owners and backers who rename the teams they buy
+const MAKERS=['Arkon','Valdera','Kaito','Sorell','Vestra','Montague','Ostrava','Ishikawa','Brennan','Carvallo','Lindqvist','Rasmussen','Delahaye','Tatsumi','Verhoeven'];
+const SPONS=['Nordwave','Pulsar Energy','Redline','Altus Bank','Vantix','Orbis Telecom','Crestline','Solace Water','Kairo Tech','Brightforge','Meridia Air','Helios Fuel','Quantra','Zephyr Cola','Stratos Insurance','Bluepeak','Ironclad Tools','Vela Watches'];
 const TSUF=["Racing","GP","Motorsport","Corse","Engineering","Autosport"];
 const COLORS="#c8102e #1e5bd8 #00a19b #ff7a00 #6d28d9 #0b8a43 #f2c200 #8b1e3f #2b2b2b #4fb3ff #a8743f #ff5fa2 #5b6575 #a3e635 #e8e8e8 #0e7490 #b45309 #db2777 #7c3aed #65a30d #fb923c #1d4ed8 #be123c #14b8a6 #9333ea #ca8a04".split(' ');
 
@@ -338,7 +341,22 @@ function persona(d){const a=d.aggr??50,t=d.team??50,m=d.media??50;
 function mkDriver(o){let rg,last,first;for(let k=0;k<40;k++){rg=pickReg();last=pick(rg.l);first=pick(rg.f);const l2=last,f2=first;if(!S.drivers.some(x=>x.st!=='ret'&&(x.last===l2&&(x.first===f2||k<20))))break}const d={id:S.nid++,first,last,nat:pick(rg.n),age:ri(20,33),pace:70,race:70,cons:70,pot:80,tm:null,until:0,st:'fa',faY:0,prev:null,cw:0,cp:0,ct:0,cs:0,hist:[],jp:0,jw:0,jn:0,aggr:trait(),team:trait(),media:trait(),mood:60,pop:rnd(5,20),...o};d.code=uniqCode(d.last);d.o0=ovr(d);d.pot=Math.max(d.pot,d.pace);S.drivers.push(d);return d}
 function mkJunior(ser='V'){const a=ser==='A',p=a?rnd(68,81):rnd(60,75);return mkDriver({age:a?ri(18,21):ri(16,17),pace:p,race:rnd(52,72)+(a?4:0),cons:rnd(52,74)+(a?4:0),pot:clamp(p+rnd(4,24),68,99),st:'jr',ser,jcar:rnd(-2.5,2.5)})}
 const SER={V:'Velo Cup',A:'Apex Series'};
-function teamName(){const used=new Set(S.teams.map(t=>t.name.split(' ')[0]));const f=TNAME.filter(n=>!used.has(n));return (f.length?pick(f):pick(TNAME)+' '+ri(2,9))+' '+pick(TSUF)}
+// Team names come in several shapes so the grid doesn't read as twenty "X Racing"s. No word is reused while
+// any current team, or one that left in the last ten years, still carries it.
+function nameWords(){const w=new Set();for(const t of S.teams)if(t.act||S.year-(t.left||0)<10)for(const n of [t.name,...(t.names||[]).map(x=>x.n)])for(const x of n.split(' '))if(x.length>3)w.add(x);return w}
+// three distinct letters, steering clear of acronyms people would read as real brands
+function initials(){const bad=/^(BMW|AMG|BBC|CNN|KFC|NBA|NFL|WWE|WWF|FBI|CIA|NHS|HSB|DHL|UPS|GMC|JVC|LVM|MGM)$/;let x;do{const L='ABCDFGHJKLMNPRSTVZ'.split('');x='';while(x.length<2){const c=pick(L);if(!x.includes(c))x+=c}x+=pick('RTMGE'.split('').filter(c=>!x.includes(c)))}while(bad.test(x));return x}
+function teamName(kind){const used=nameWords(),free=a=>a.filter(x=>!x.split(' ').some(y=>used.has(y))),word=()=>pick(free(TNAME).length?free(TNAME):TNAME);
+ const sufUse={};for(const t of active()){const s=t.name.split(' ').pop();sufUse[s]=(sufUse[s]||0)+1}const suf=()=>{const o=TSUF.filter(x=>(sufUse[x]||0)<2);return pick(o.length?o:TSUF)};
+ if(kind==='maker'){const m=pick(free(MAKERS).length?free(MAKERS):MAKERS);return pick([`${m} Works Team`,`${m} Factory Racing`,`${m} Grand Prix`,`${m} Motorsport`])}
+ if(kind==='sponsor'){const sp=pick(free(SPONS).length?free(SPONS):SPONS);return R()<.7?`${sp} ${word()}`:`${word()} ${sp}`}
+ const w=word(),r=R();
+ return r<.35?`${w} ${suf()}`:r<.5?`Scuderia ${w}`:r<.6?`Team ${w}`:r<.7?`Équipe ${w}`:r<.8?`${w} ${word()} Racing`:r<.9?`${initials()} ${suf()}`:`${w} Racing Team`}
+// a change of ownership: the entry survives, the name and money change
+function rebrand(t,kind,N){const old=t.name;(t.names??=[]).push({n:old,y:S.year});t.name=teamName(kind);
+ if(kind==='maker'){t.own=clamp(t.own+rnd(45,70),0,95);t.bud+=40;t.pres+=15;t.car+=rnd(1,3);t.rel=clamp(t.rel+.01,.88,.99);t.color=freeColor();N('j',`Manufacturer takeover: ${old} becomes ${t.name}`)}
+ else if(kind==='sponsor'){t.pres+=8;t.bud+=22;N('j',`Title sponsor deal: ${old} will race as ${t.name}`)}
+ else{t.own=clamp(t.own+rnd(20,40),0,95);t.bud+=28;t.pres+=6;t.car+=rnd(0,2);if(R()<.5)t.color=freeColor();N('j',`${old} is bought by a new investment group and renamed ${t.name}`)}}
 function freeColor(){const used=new Set(active().map(t=>t.color));const f=COLORS.filter(c=>!used.has(c));return f.length?pick(f):pick(COLORS)}
 function addTeam(y,o){const t={own:rnd(8,30),ch:rnd(-1,1),nat:natPick(),fuel:'B',id:S.nid++,name:teamName(),color:freeColor(),car:rnd(60,73),rel:rnd(.9,.95),bud:rnd(55,85),pres:rnd(5,20),since:y,act:1,hist:[],tw:0,tt:0,fresh:1,...o};t.c0=t.car;S.teams.push(t);return t}
 
@@ -854,10 +872,13 @@ function newSeason(){
  // exits and rebrands
  let exits=0;
  for(const t of order.slice(-4).reverse()){
-  if(exits<2&&R()<.08+Math.max(0,72-t.bud)/70+(t.pres<12?.1:0)){t.act=0;t.left=S.year;exits++;N('x',`${t.name} withdraws from the championship after ${S.year-t.since+1} season${S.year-t.since?'s':''}`);
-   for(const d of S.drivers)if(d.tm===t.id)release(d)}
-  else if(R()<.15){const old=t.name;t.name=teamName();t.own+=30;t.bud+=30;t.pres+=10;t.car+=rnd(0,2.5);N('j',`${old} is bought out and rebranded as ${t.name}`)}
+  // a team in trouble is usually sold rather than closed: entries are valuable, so buyers step in about two times in three
+  if(R()<.1+Math.max(0,72-t.bud)/55+(t.pres<12?.12:0)){
+   if(exits>=2||R()<.66){rebrand(t,R()<.2?'maker':R()<.35?'sponsor':'inv',N)}
+   else{t.act=0;t.left=S.year;exits++;N('x',`${t.name} withdraws from the championship after ${S.year-t.since+1} season${S.year-t.since?'s':''}, with no buyer found`);for(const d of S.drivers)if(d.tm===t.id)release(d)}}
  }
+ // healthy midfield teams get takeover offers too
+ for(const t of order.slice(3,-4))if(R()<.05)rebrand(t,R()<.4?'maker':R()<.5?'sponsor':'inv',N);
  const target=ri(14,17);let added=0;
  while(active().length<13||(added<2&&active().length<target&&R()<.7)){
   const big=R()<.18;const t=addTeam(y,big?{car:rnd(77,83),bud:rnd(150,175),pres:rnd(40,60),rel:rnd(.91,.95),own:rnd(80,95)}:{});
@@ -1056,7 +1077,7 @@ function vProf(){const [k,v]=S.ui.prof.split(':'),id=+v,x=`<button class="btn x"
    ${d.st==='race'||d.st==='inj'||d.sub?`<h3>${S.year} race by race</h3><div class="form">${formChips(d.id)||'<span>No races yet</span>'}</div>`:''}
    ${d.hist.length?`<h3>Career</h3><div class="scroll"><table><thead><tr><th class="n">Season</th><th>Series</th><th>Team</th><th class="n">Pos</th><th class="n">Pts</th><th class="n">Wins</th><th class="n">Rating</th></tr></thead><tbody>${[...d.hist].reverse().map(h=>`<tr><td class="n">${h.y}</td><td>${h.k==='f'?'Gridlock':h.k==='x'?'No seat':SER[h.k]}</td><td>${h.k==='f'?tLabel(T(h.tm)):h.tm?`<span class="sub">${esc(T(h.tm)?.name||'')} academy</span>`:''}</td><td class="n">${h.pos?'P'+h.pos:''}</td><td class="n">${h.pts??''}</td><td class="n">${h.w||''}</td><td class="n">${h.o.toFixed(0)}</td></tr>`).join('')}</tbody></table></div>`:''}`}
  const t=T(id);if(!t)return x+'<p>Team not found.</p>';const ds=S.drivers.filter(d=>d.tm===t.id&&(d.st==='race'||d.st==='inj')),acad=S.drivers.filter(d=>d.acad===t.id&&d.st!=='ret'),st=stand().tm,me=st.find(r=>r.id===t.id),inn=(S.inno||[]).filter(v=>v.tm===t.id);
- return `${x}<p class="sub">${flag(t.nat)}${NAT[t.nat]?.[0]||''} · in the championship since ${t.since}${t.act?'':` · withdrew after ${t.left}`}</p><h2 style="margin:4px 0 6px;font-size:32px">${sw(t.color)}${esc(t.name)}</h2>
+ return `${x}<p class="sub">${flag(t.nat)}${NAT[t.nat]?.[0]||''} · in the championship since ${t.since}${t.act?'':` · withdrew after ${t.left}`}</p>${t.names?.length?`<p class="sub" style="margin:2px 0 0">Formerly ${t.names.slice().reverse().map(x=>`${esc(x.n)} (to ${x.y})`).join(', ')}</p>`:''}<h2 style="margin:4px 0 6px;font-size:32px">${sw(t.color)}${esc(t.name)}</h2>
   <div class="kpis"><div><span>Tier</span>${stars(tStars(t))}</div><div><span>Car</span><b>${t.car.toFixed(1)}</b></div><div><span>Concept</span><b>${FNAME[t.fuel||'B']}</b></div><div><span>Reliability</span><b>${(t.rel*100).toFixed(1)}%</b></div><div><span>Pit wall</span><b>${Math.round(stq(t)*100)}</b></div><div><span>Budget</span><b>${Math.round(t.bud)}M</b></div><div><span>Titles</span><b>${t.tt}</b></div><div><span>Wins</span><b>${t.tw+(me?.w||0)}</b></div></div>
   ${t.inc?`<p class="sub">Income: ${t.inc.prize}M prize money, ${t.inc.spon}M sponsors, ${t.inc.mkt?t.inc.mkt+'M from driver marketing, ':''}${t.inc.own}M from the owners. Development spending is capped at 130M.</p>`:''}
   <h3>Drivers</h3>${ds.map(d=>`<div>${dLabel(d)} <span class="sub">${d.st==='inj'?'injured':`until ${d.until}`}${d.acad&&d.acad!==t.id?`, on loan from ${esc(T(d.acad)?.name||'')}`:''}</span></div>`).join('')||'<p class="sub">None</p>'}
@@ -1145,7 +1166,7 @@ function how(){return `<details class="how"><summary>How the league works</summa
  <li>Breakthroughs are rare (about one team in fifty each round) and worth 0.1 to 0.26s a lap, enough to lift a midfield car to the front. Rivals copy them over the following rounds, and stewards sometimes ban one outright.</li>
  <li>Late in the season, teams out of the fight may stop work on the current car and switch to next year's, giving up pace now for a head start next season.</li>
  <li>Parity: prize money is flatter than spending, development spend is capped at 130M, and every car regresses a little toward the field average each winter. Every fourth season new regulations reshuffle the order.</li>
- <li>Poor, unpopular backmarkers can withdraw, get bought out and rebranded, or be replaced by new entrants, and now and then a well-funded manufacturer arrives.</li>
+ <li>Struggling teams are usually sold rather than closed: about two times in three a buyer takes over the entry, as an investment group, a title sponsor or a manufacturer (which brings a new budget, a new name and often new colours). Healthy midfield teams get takeover offers too. Teams fold only when no buyer is found, and new entrants fill the gaps. Team profiles list former names.</li>
  <li>Drivers improve toward their potential until about 25, peak until 31, then decline. Top teams can buy out a midfield star's contract.</li></ul></details>`}
 function vSeasonEnd(){
  const h=S.hist[0],st=stand();

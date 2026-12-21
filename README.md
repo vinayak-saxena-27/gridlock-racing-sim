@@ -11,7 +11,7 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - Lap-one turn-one pileups, driver and team flags.
 - In-season R&D: steady upgrades, rare breakthroughs that rivals copy (or stewards ban), and late-season switches to next year's car.
 
-- Economy: budget comes from prize money, sponsors and owner money, with development spending capped at 130M. Broke teams are the ones that withdraw.
+- Economy: budget comes from prize money, sponsors and owner money, with development spending capped at 130M. Struggling teams are usually sold (investment groups, title sponsors, manufacturer takeovers) and renamed; they fold only when no buyer is found. Team names come in varied styles and profiles list former names.
 - Click any driver or team for a profile: ratings, rating progression, season form, career history, income breakdown.
 - Lap chart after every race, mid-race rain with tyre gambles, and crash injuries with substitute drivers.
 - Junior ladder: Velo Cup (16-17) and Apex Series (18-21) with their own standings. Top teams run academies and loan juniors to smaller teams for experience, then recall them when they are ready.
