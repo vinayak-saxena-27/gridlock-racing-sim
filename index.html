@@ -462,6 +462,8 @@ function pickStrat(ti,grid,q,laps){const SG=strats(ti);let b=SG[0],bv=1e9;
  return{cp:b.seq[0],plan:stops.map((l,i)=>({l,cp:b.seq[i+1]})),seq:b.seq}}
 const stratName=seq=>`${['no','one','two','three'][seq.length-1]||seq.length-1}-stop`;
 const PTS=[25,18,15,12,10,8,6,4,2,1],SPTS=[8,7,6,5,4,3,2,1];
+// overtaking: base chance, per second of real pace advantage, per second of this lap's margin, re-pass factor, track exponent
+const PK={b:.02,p:.55,a:.1,r:.35,e:2.2};
 function simRace(e,sprint){
  const tr=TRACKS[e.t],wet=e.wet,laps=sprint?Math.round(tr.laps/3):tr.laps,ls=LS(tr.base),base=tr.base+(wet?7*ls:0),
   // weather through the race: a wet start can dry out, a dry one can get a shower of unknown length
@@ -553,15 +555,16 @@ function simRace(e,sprint){
    else if(c.hold===ah.id&&prop<m1+.35)fin=m1+.4+R()*.3;
    else if(prop<m1+.35&&!pl){
     const blk=TO&&TO.m[ah.id]&&!TO.m[ah.id].cont&&TO.m[ah.id].mf&&TO.m[c.id]?.cont&&ah.tm!==c.tm;
-    const adv=m1+.35-prop,pr=clamp(tr.ov*(tr.ovF||1)*(.1+adv*.45)*(1+(c.rc-ah.rc)/120)*(w?1.15:1),0,.85)*(blk?.4:1)*(1+(c.ag-50)/200)*(1-(ah.ag-50)/300)*(riv(c.id,ah.id)?1.12:1);
-    if(blk&&!ah.blkd){ah.blkd=1;const pos=run.filter(o=>o!==c&&o.st==='run'&&o.cum<=c.cum).length;ev.push({t:c.cum,txt:`${ah.code} holds up ${c.code} to help a team-mate's title bid`,k:'blk',id:ah.id,tid:c.id,pos})}
+    // A pass needs real pace (car, driver, tyres), not just a lucky lap. A car that was just passed rarely strikes straight back.
+    const adv=m1+.35-prop,pd=Math.max(0,est(ah)-est(c)),rb=(c.pb?.[ah.id]||-9)>=lap-2,pr=clamp(Math.pow(tr.ov*(tr.ovF||1),PK.e)*(PK.b+pd*PK.p+adv*PK.a)*(rb?PK.r:1)*(1+(c.rc-ah.rc)/120)*(w?1.15:1),0,.85)*(blk?.4:1)*(1+(c.ag-50)/200)*(1-(ah.ag-50)/300)*(riv(c.id,ah.id)?1.12:1);
+    if(blk&&!ah.blkd){ah.blkd=1;const pos=idx;ev.push({t:c.cum,txt:`${ah.code} holds up ${c.code} to help a team-mate's title bid`,k:'blk',id:ah.id,tid:c.id,pos})}
     if(R()<pr){fin=Math.min(prop,m1-.06);if(fin<m2+.3)fin=m2+.3;
-     if(fin>=m1)fin=m1+.35+R()*.3;else{const pos=run.filter(o=>o!==c&&o.st==='run'&&o.cum<=c.cum).length;const pc=pickCn(e.t,'ov');ev.push({t:fin-raw*.4,txt:`${c.code} passes ${ah.code}${pc?` into Turn ${pc.n}`:''}`,k:'ov',pos,id:c.id,tm:c.tm,cn:pc?.n})}}
+     if(fin>=m1)fin=m1+.35+R()*.3;else{const pos=Math.max(0,idx-1);(ah.pb??={})[c.id]=lap;const pc=pickCn(e.t,'ov');ev.push({t:fin-raw*.4,txt:`${c.code} passes ${ah.code}${pc?` into Turn ${pc.n}`:''}`,k:'ov',pos,id:c.id,tm:c.tm,cn:pc?.n,lap})}}
     else{fin=m1+.35+R()*.35;
      // a failed lunge can end in contact. The stewards decide who is to blame.
      const hh=heat(c.id,ah.id),rv=hh>=40;
-     if(R()<.0045*(1+(c.ag-50)/50)*(1+(ah.ag-50)/120)*(1+hh/28)*(w?1.6:1)*(tr.crF||1)*(lap===1?2:1)){
-      const pos=run.filter(o=>o!==c&&o.st==='run'&&o.cum<=c.cum).length,pc=pickCn(e.t,'ov'),at=pc?` at Turn ${pc.n}`:'',x=R(),blame=R()<.5+(c.ag-50)/150+(1-c.rc/100)*.3;
+     if(R()<.0036*(1+(c.ag-50)/50)*(1+(ah.ag-50)/120)*(1+hh/28)*(w?1.6:1)*(tr.crF||1)*(lap===1?2:1)){
+      const pos=idx,pc=pickCn(e.t,'ov'),at=pc?` at Turn ${pc.n}`:'',x=R(),blame=R()<.5+(c.ag-50)/150+(1-c.rc/100)*.3;
       let out=0,txt;
       if(x<.22){out=1;txt=`Contact${at}: ${c.code} tries to pass ${ah.code} and crashes out`}
       else if(x<.55){ah.lag=tr.pit+rnd(6,14)*ls;txt=`Contact${at}: ${c.code} hits ${ah.code}, who limps back to the pits with a puncture`}
@@ -574,7 +577,8 @@ function simRace(e,sprint){
    }else fin=prop;
    const lt=fin-c.cum;if(!pl&&lap>1&&!isSC&&lt<c.best){c.best=lt;c.bl=lap}
    c.cum=fin;c.T.push(fin);
-   if(fin>m1){m2=m1;m1=fin;ah=c}else if(fin>m2)m2=fin;
+   // a car in the pit lane is not on track, so it neither blocks nor gets 'overtaken' by the cars behind
+   if(!pl){if(fin>m1){m2=m1;m1=fin;ah=c}else if(fin>m2)m2=fin}
   }
   if(TO&&lap>=Math.round(laps*.5)&&lap<laps){const ord=cars.filter(c=>c.st==='run').sort((a,b)=>a.cum-b.cum);
    for(let i=0;i+1<ord.length;i++){const a=ord[i],b=ord[i+1];if(a.tm!==b.tm||a.toDone||b.cum-a.cum>5||!TO.m[b.id]?.fav)continue;
@@ -1363,7 +1367,7 @@ function start(data){
  if(S.pending)A={t:0,spd:S.ui.spd||2,play:true};
  render();
  if(!rafOn){rafOn=true;requestAnimationFrame(frame)}
- window.__gl={get S(){return S},simRace,strats,SH,simSeason,newSeason,render,chooseFuel,setSteal:v=>STEAL=v,TRACKS,fuelCost,CAP,CB,FS};
+ window.__gl={PK,get S(){return S},simRace,strats,SH,simSeason,newSeason,render,chooseFuel,setSteal:v=>STEAL=v,TRACKS,fuelCost,CAP,CB,FS};
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
