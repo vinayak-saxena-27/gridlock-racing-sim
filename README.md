@@ -30,5 +30,7 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - Rumour mill (Driver market tab): rumours between rounds built from real market pressures, about a third come true, each marked as came true or wide of the mark.
 - Press conferences after each race: 11 question types picked from each driver's situation, answered in the driver's tone, with consequences for mood and rumours.
 - Ratings out of 100 with a soft ceiling: car and driver gains shrink near the top, so 95+ takes a dominant car or a generational driver. Wider spread between front and back. Eight driver ratings (pace, racecraft, consistency, qualifying, wet, tyres, starts, defending) and team R&D and pit crew on top of car, reliability and strategy. Budgets limit which drivers a team can afford. Every driver and team is editable from its profile. Older saves are converted to the new scale on load.
+- Bigger junior ladder (20 in the Velo Cup, 18 in the Apex Series) and seven team academies. Bottom teams favour rookies, so 2 to 3 debut each season, mostly at the back of the grid. Academy loans end after two seasons or at 23.
+- Driver moves are mostly upward: drivers re-sign unless a stronger team has room or the relationship breaks down. Car order is sticky year to year, anchored to budget, R&D and reputation: top teams stay in the top half, the midfield flips, backmarkers struggle.
 
 Saves live in the browser's localStorage.
