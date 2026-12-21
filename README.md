@@ -7,8 +7,13 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - Sprint weekends, driver and constructor standings, a driver market, and teams that enter, withdraw or get rebranded.
 - 22-round seasons drawn from 28 circuits (12 core, the rest rotate), six of them sprint weekends.
 - Tracks from 3.3 to 7 km in four styles (flowing, technical, high-speed, street), races of 240 to 320 km.
-- Fuel concepts chosen each season: light cars are quicker and best over a season, but six long, fast tracks are too thirsty for them. Weaker teams often go heavy to steal points there.
+- Fuel concepts chosen each season: light cars are quickest and best over a season, but six long, fast tracks are too thirsty for them. Top teams mostly run light, the midfield splits, and backmarkers usually go heavy to steal points on the thirsty tracks.
 - Lap-one turn-one pileups, driver and team flags.
 - In-season R&D: steady upgrades, rare breakthroughs that rivals copy (or stewards ban), and late-season switches to next year's car.
+
+- Economy: budget comes from prize money, sponsors and owner money, with development spending capped at 130M. Broke teams are the ones that withdraw.
+- Click any driver or team for a profile: ratings, rating progression, season form, career history, income breakdown.
+- Lap chart after every race, mid-race rain with tyre gambles, and crash injuries with substitute drivers.
+- Junior ladder: Velo Cup (16-17) and Apex Series (18-21) with their own standings. Top teams run academies and loan juniors to smaller teams for experience, then recall them when they are ready.
 
 Saves live in the browser's localStorage.
