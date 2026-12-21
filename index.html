@@ -130,6 +130,7 @@ details.how li{margin-bottom:6px;max-width:75ch}
 .tys{white-space:nowrap}.tys .tyc{margin:0 2px 0 6px}.tys .tyc:first-child{margin-left:0}
 .quotes{margin:14px 0 0;display:grid;gap:8px}.quotes blockquote{margin:0;padding:8px 14px;background:var(--card);border-radius:8px}.quotes blockquote span{display:block;font-size:13px;color:var(--mut);margin-top:2px}
 .trait{display:grid;grid-template-columns:90px minmax(0,1fr) 90px;gap:10px;align-items:center;font-size:13px;color:var(--mut);margin:5px 0}.trait div{height:8px;border-radius:4px;background:var(--line);position:relative}.trait div b{position:absolute;top:-3px;width:14px;height:14px;border-radius:50%;background:var(--ink);transform:translateX(-50%)}.trait span:last-child{text-align:right}
+.press{margin:14px 0 0;font:700 19px/1.3 Georgia,'Times New Roman',serif;font-style:italic}.press span{display:block;font:600 12px/1.6 system-ui,sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -294,7 +295,7 @@ const trait=()=>Math.round(clamp(50+gauss()*18,5,95));
 // a one- or two-word label for the mix of traits, for tables and profiles
 function persona(d){const a=d.aggr??50,t=d.team??50,m=d.media??50;
  return a>70&&t<38?'Lone wolf':m>70&&a>62?'Firebrand':a>70?'Hard charger':t>72&&a<45?'Loyal wingman':m>72?'Showman':m<30&&a<42?'Ice-cold':t>72?'Team player':t<30?'Self-first':a<30?'Calculated':'Balanced'}
-function mkDriver(o){let rg,last,first;for(let k=0;k<40;k++){rg=pickReg();last=pick(rg.l);first=pick(rg.f);const l2=last,f2=first;if(!S.drivers.some(x=>x.st!=='ret'&&(x.last===l2&&(x.first===f2||k<20))))break}const d={id:S.nid++,first,last,nat:pick(rg.n),age:ri(20,33),pace:70,race:70,cons:70,pot:80,tm:null,until:0,st:'fa',faY:0,prev:null,cw:0,cp:0,ct:0,cs:0,hist:[],jp:0,jw:0,jn:0,aggr:trait(),team:trait(),media:trait(),mood:60,...o};d.code=uniqCode(d.last);d.o0=ovr(d);d.pot=Math.max(d.pot,d.pace);S.drivers.push(d);return d}
+function mkDriver(o){let rg,last,first;for(let k=0;k<40;k++){rg=pickReg();last=pick(rg.l);first=pick(rg.f);const l2=last,f2=first;if(!S.drivers.some(x=>x.st!=='ret'&&(x.last===l2&&(x.first===f2||k<20))))break}const d={id:S.nid++,first,last,nat:pick(rg.n),age:ri(20,33),pace:70,race:70,cons:70,pot:80,tm:null,until:0,st:'fa',faY:0,prev:null,cw:0,cp:0,ct:0,cs:0,hist:[],jp:0,jw:0,jn:0,aggr:trait(),team:trait(),media:trait(),mood:60,pop:rnd(5,20),...o};d.code=uniqCode(d.last);d.o0=ovr(d);d.pot=Math.max(d.pot,d.pace);S.drivers.push(d);return d}
 function mkJunior(ser='V'){const a=ser==='A',p=a?rnd(68,81):rnd(60,75);return mkDriver({age:a?ri(18,21):ri(16,17),pace:p,race:rnd(52,72)+(a?4:0),cons:rnd(52,74)+(a?4:0),pot:clamp(p+rnd(4,24),68,99),st:'jr',ser,jcar:rnd(-2.5,2.5)})}
 const SER={V:'Velo Cup',A:'Apex Series'};
 function teamName(){const used=new Set(S.teams.map(t=>t.name.split(' ')[0]));const f=TNAME.filter(n=>!used.has(n));return (f.length?pick(f):pick(TNAME)+' '+ri(2,9))+' '+pick(TSUF)}
@@ -316,7 +317,7 @@ function newGame(){
   pool.push(mkDriver({age,pace:tier+rnd(-2,2),race:clamp(tier+rnd(-8,4)+(age>27?3:0),50,99),cons:clamp(tier+rnd(-8,4),50,99),pot:clamp(tier+(age<24?rnd(2,10):0),50,99)}))}
  pool.sort((a,b)=>ovr(b)-ovr(a));
  // the league predates the save: give veterans and teams a back story so 'first win' means something
- pool.forEach((d,i)=>{const yrs=Math.max(0,d.age-21-ri(0,2));d.cs=yrs*ri(15,21);const r=i<4?rnd(2,4.5):i<10?rnd(.4,1.6):i<24?rnd(0,.35):0;d.cw=Math.round(yrs*r*(R()<.2&&i>=10?0:1));d.cp=Math.round(d.cw*rnd(2,3)+yrs*(i<24?rnd(.3,1.5):0));d.ct=i<4&&yrs>4?ri(0,Math.min(4,Math.floor(yrs/3))):0});
+ pool.forEach((d,i)=>{const yrs=Math.max(0,d.age-21-ri(0,2));d.cs=yrs*ri(15,21);const r=i<4?rnd(2,4.5):i<10?rnd(.4,1.6):i<24?rnd(0,.35):0;d.cw=Math.round(yrs*r*(R()<.2&&i>=10?0:1));d.cp=Math.round(d.cw*rnd(2,3)+yrs*(i<24?rnd(.3,1.5):0));d.ct=i<4&&yrs>4?ri(0,Math.min(4,Math.floor(yrs/3))):0;d.pop=clamp(12+d.cw*1.2+d.ct*8+d.media*.15+rnd(-5,5),3,95)});
  S.teams.forEach((t,i)=>{t.tw=Math.round((2027-t.since)*[9,8,3,3,2,2,1,1,.6,.5,.2,.1,0,0,0][i]*rnd(.6,1.4));t.tt=i<2?ri(2,6):i<6&&R()<.5?ri(1,2):0});
  const ts=[...S.teams].sort((a,b)=>b.car-a.car);
  for(const d of pool){const open=ts.filter(t=>seats(t)<2);if(!open.length)break;const t=R()<.6?open[0]:pick(open.slice(0,5));sign(d,t,2027+ri(0,2),true)}
@@ -554,27 +555,111 @@ function report(e,sim,lead0){const tr=TRACKS[e.t],res=sim.res,w=res[0];if(!w||w.
  else if(ld&&!sp){if(lead0&&ld.id!==lead0)out.push(`${esc(dname(D(ld.id)))} takes the championship lead${l2?` by ${ld.pts-l2.pts} point${ld.pts-l2.pts===1?'':'s'}`:''}.`);
   else if(l2)out.push(`${nm(D(ld.id))} leads the championship by ${ld.pts-l2.pts} from ${nm(D(l2.id))}.`)}
  return out}
-/* Post-race quotes. Tone follows the driver's media trait: outspoken (o), measured (n) or reserved (r). */
-const QT={win:{o:["We were in a different league today. Anyone who says otherwise wasn't watching.","I said this car could win. Maybe now people will listen.","That's what happens when you leave me alone to drive."],n:["Great job by the whole team. The car felt good from the first lap.","Really happy. The strategy worked and the stops were clean.","A special one. Thanks to everyone back at the factory."],r:["Good result. On to the next one.","We did our job. Nothing more to say."]},
- gave:{o:["I moved over because I was told to. We'll be having a conversation about that.","Ask the team. I was racing for myself until the radio said otherwise."],n:["It's a team sport. I understand the call, even if it stings.","The team needed it today. I'll get my own chances."],r:["The team made a decision. I respect it.","Team call. Fine."]},
- refused:{o:["Nobody handed me that position, so I'm not handing it to anyone.","I'm paid to race, not to be a chauffeur."],n:["I felt I had the pace to stay there. We'll talk it through internally.","In the moment I thought it was the wrong call. We'll discuss it."],r:["We'll discuss it in private.","I don't comment on radio messages."]},
- got:{o:["I was faster, simple as that. The other car knew its job.","That's how a team should work."],n:["Big thanks to {mate}. That was real teamwork.","I owe {mate} one for that."],r:["Thanks to the team and to {mate}.","Good teamwork."]},
- back:{o:["I gave it back because those are the rules, not because I wanted to.","I had the pace. The car just wouldn't get close enough."],n:["Fair's fair. We tried it and it didn't work.","Worth a try. I gave the place back as agreed."],r:["We tried. It didn't work.","Agreed beforehand, so I gave it back."]},
- crash:{o:["Someone needs to look at the driving standards out there.","I'm not going to apologise for racing hard."],n:["Disappointing. I'll look at the replay before blaming anyone.","Frustrating for the team. I'll learn from it."],r:["It happens. We move on.","No comment until I've seen the footage."]},
- mech:{o:["Again. Someone at the factory needs to fix this, because I can't do it from the cockpit.","We can't fight for anything if the car doesn't finish."],n:["Gutting for the team, we were on for a good result.","These things happen. We'll come back stronger."],r:["Reliability issue. Nothing I could do.","Unlucky."]}};
-function quote(d,k,mate){const m=d.media??50,tone=m>=65?'o':m<=35?'r':'n';return{id:d.id,k,tone,txt:pick(QT[k][tone]).replace('{mate}',mate?mate.last:'my team-mate')}}
-function talk(e,sim){const res=sim.res,out=[],used=new Set(),add=(d,k,mate)=>{if(!d||used.has(d.id)||out.length>=3)return;used.add(d.id);const q=quote(d,k,mate);out.push(q);
+/* Post-race quotes. Tone follows the driver's media trait: outspoken (o), measured (n) or reserved (r).
+   Placeholders: {track} {pos} {grid} {mate} {team} {rival}. Each driver avoids repeating recent lines. */
+const QT={
+ win:{o:["We were in a different league today. Anyone who says otherwise wasn't watching.","I said this car could win. Maybe now people will listen.","That's what happens when you leave me alone to drive.","Easy? No. But I made it look easy, and that's the job.","{track} is mine. Write that down.","Some people doubted me this year. I hope they enjoyed that."],
+  n:["Great job by the whole team. The car felt good from the first lap.","Really happy. The strategy worked and the stops were clean.","A special one. Thanks to everyone back at the factory.","We managed the tyres well and the pace was there when it mattered.","{track} always suits us, but you still have to put it together. We did.","Proud of this one. The guys worked all night on the setup."],
+  r:["Good result. On to the next one.","We did our job. Nothing more to say.","Clean race. Happy with the points.","The car was good. I just drove it.","Win's a win."]},
+ winBack:{o:["P{grid} to the top step. Tell me again who's the best racer out here.","I was passing cars all afternoon. That's real racing, not cruising from pole.","Starting P{grid} was annoying. Finishing first fixed it."],
+  n:["From P{grid}, I didn't expect this. Every overtake had to count.","We kept believing in the strategy and it came to us.","Honestly one of the best races of my life. From P{grid}, that's special."],
+  r:["Long afternoon. Good outcome.","We moved forward. That was the plan.","Started P{grid}, finished first. Good day."]},
+ wetWin:{o:["Rain separates the drivers from the passengers. Today proved it.","I love the wet. Half the field was scared, I wasn't."],
+  n:["Tricky conditions. The key was not making mistakes, and we didn't.","The team made the right tyre call at the right time. Huge credit to them."],
+  r:["Wet race. We stayed on the road.","Conditions were difficult. We managed."]},
+ maiden:{o:["First of many. I've been saying it for years.","Finally. Now nobody can say I can't win."],
+  n:["I've dreamed of this since I was a kid in karts. I don't have words.","My first win. I want to thank every single person at {team}."],
+  r:["A first win. It hasn't sunk in yet.","Happy. Very happy. Thank you to the team."]},
+ podium:{o:["P{pos} is fine, but I didn't come here for fine.","We had more today. Some calls on the pit wall cost us.","Podium's nice. The top step is nicer, and we should have been there."],
+  n:["Good points for the team. We'll take P{pos}.","Solid weekend. A podium at {track} is always special.","We maximised what we had. The winner was just a bit quicker."],
+  r:["P{pos}. Good points.","Solid race. Nothing dramatic.","Podium. We'll take it."]},
+ comeback:{o:["From P{grid}? Show me anyone else who could have done that.","The car was fast, I was faster. Simple."],
+  n:["Fun race, lots of overtakes. Starting P{grid} wasn't ideal but we made up for it.","The strategy let me attack. P{pos} from P{grid} feels like a win."],
+  r:["We moved forward. Good recovery.","P{grid} to P{pos}. Decent afternoon."]},
+ gave:{o:["I moved over because I was told to. We'll be having a conversation about that.","Ask the team. I was racing for myself until the radio said otherwise.","Apparently my result matters less. Good to know.","I'll do what's asked. Don't expect me to smile about it."],
+  n:["It's a team sport. I understand the call, even if it stings.","The team needed it today. I'll get my own chances.","{mate} is fighting for the title. I get it.","Not easy, but it was the right thing for the team."],
+  r:["The team made a decision. I respect it.","Team call. Fine.","I followed the instruction. That's all."]},
+ refused:{o:["Nobody handed me that position, so I'm not handing it to anyone.","I'm paid to race, not to be a chauffeur.","If {mate} wanted the place, {mate} should have passed me.","Team orders? I must have had radio trouble."],
+  n:["I felt I had the pace to stay there. We'll talk it through internally.","In the moment I thought it was the wrong call. We'll discuss it.","I understand why they asked. I didn't agree, and I'll explain why."],
+  r:["We'll discuss it in private.","I don't comment on radio messages.","That stays inside the team."]},
+ got:{o:["I was faster, simple as that. The other car knew its job.","That's how a team should work.","Of course they let me by. The stopwatch doesn't lie."],
+  n:["Big thanks to {mate}. That was real teamwork.","I owe {mate} one for that.","Credit to {mate}. Not an easy thing to do."],
+  r:["Thanks to the team and to {mate}.","Good teamwork.","{mate} helped. Appreciated."]},
+ back:{o:["I gave it back because those are the rules, not because I wanted to.","I had the pace. The car just wouldn't get close enough."],
+  n:["Fair's fair. We tried it and it didn't work.","Worth a try. I gave the place back as agreed."],
+  r:["We tried. It didn't work.","Agreed beforehand, so I gave it back."]},
+ blocker:{o:["I wasn't going to make it easy for {rival}. Why would I?","If {rival} wants to win a title, {rival} can learn to overtake."],
+  n:["I raced hard and fair. If it helped {mate}, even better.","Every point matters for {mate} right now. I did my bit."],
+  r:["I defended my position. Normal racing.","Hard racing. Nothing more."]},
+ crash:{o:["Someone needs to look at the driving standards out there.","I'm not going to apologise for racing hard.","Ask the stewards. I know what I saw.","The gap was there. I went for it. That's racing."],
+  n:["Disappointing. I'll look at the replay before blaming anyone.","Frustrating for the team. I'll learn from it.","Not the result anyone wanted. We go again at the next one."],
+  r:["It happens. We move on.","No comment until I've seen the footage.","Racing incident. Nothing to add."]},
+ t1:{o:["Some people think you can win a race at turn one. You can't.","I did nothing wrong and my race lasted three corners."],
+  n:["Wrong place, wrong time. Gutting to go out at the first corner.","Turn one is always tight. This time we paid for it."],
+  r:["First lap incident. Nothing I could do.","Short day. Next race."]},
+ mech:{o:["Again. Someone at the factory needs to fix this, because I can't do it from the cockpit.","We can't fight for anything if the car doesn't finish.","How many points have we thrown away this year? I've stopped counting."],
+  n:["Gutting for the team, we were on for a good result.","These things happen. We'll come back stronger.","The car was strong until it wasn't. We'll find out why."],
+  r:["Reliability issue. Nothing I could do.","Unlucky.","Car stopped. That's it."]},
+ grumble:{o:["Same car, same strategy? I'm not so sure.","Let's just say the setup choices weren't mine.","{mate} had the better car today. Funny how that works."],
+  n:["{mate} did a better job today. I need to find out why.","Tough day. I'll study the data."],
+  r:["Not my day.","Need to look at it."]},
+ champ:{o:["Champion. I said it in winter and nobody believed me.","Best driver, best season. The numbers speak for themselves.","They'll have to come and take this off me."],
+  n:["I can't describe this feeling. Thank you to everyone at {team}.","A whole season of work, and it's ours. Incredible.","This is for my family, my team and everyone who believed in me."],
+  r:["Champion. I need some time to take it in.","Good season. We got it done.","It's a great feeling. Thanks to the team."]},
+ runner:{o:["Second is the first loser. I'll be back next year.","We lost it on reliability and strategy, not on track."],
+  n:["Congratulations to {rival}. We'll come back stronger.","It hurts, but we fought until the last lap."],
+  r:["Not this year. Next year.","Congratulations to the champion."]},
+ dnq:{o:["Not making the grid in this car is embarrassing. I'll say it if nobody else will.","We're better than this. Something has to change."],
+  n:["Very disappointing. We have to understand where the pace went.","Missing the race hurts everyone. We'll regroup."],
+  r:["Didn't qualify. We'll work on it.","Tough weekend."]}};
+const tone=d=>{const m=d.media??50;return m>=65?'o':m<=35?'r':'n'};
+function quote(d,k,ctx){const tn=tone(d),pool=QT[k][tn],rec=d.lq??=[];let opts=pool.filter(x=>!rec.includes(x));if(!opts.length)opts=pool;const raw=pick(opts);rec.push(raw);if(rec.length>8)rec.shift();
+ const txt=raw.replace(/\{(\w+)\}/g,(m,v)=>({track:ctx.track,pos:ctx.pos,grid:ctx.grid,mate:ctx.mate?.last||'my team-mate',rival:ctx.rival?.last||'them',team:T(d.tm)?.name||'the team'})[v]??m);return{id:d.id,k,tone:tn,txt}}
+/* Press headlines: the media picks the loudest story of the race. Outspoken quotes and controversy make headlines. */
+const HL={refused:[(d,c)=>`Civil war at ${c.team}: ${d.last} defies team orders at ${c.track}`,(d,c)=>`"Radio trouble"? ${d.last} ignores ${c.team} instruction`,(d,c)=>`${c.team} bosses face questions as ${d.last} refuses to yield`],
+ gave:[(d,c)=>`${d.last} fumes after being told to move over for ${c.mate?.last||'team-mate'}`,(d,c)=>`Number two? ${d.last} unhappy with ${c.team} pecking order`],
+ mech:[(d,c)=>`${d.last} blasts ${c.team} reliability after ${c.track} retirement`,(d,c)=>`"How many points have we thrown away?" ${d.last} loses patience`,(d,c)=>`Another breakdown, another outburst from ${d.last}`],
+ crash:[(d,c)=>`${d.last} hits out at rivals' driving after ${c.track} crash`,(d,c)=>`Stewards in the spotlight as ${d.last} demands action`],
+ t1:[(d,c)=>`${d.last} out at turn one, and not happy about it`,(d,c)=>`First-corner fury: ${d.last} blames the pack`],
+ grumble:[(d,c)=>`Tension at ${c.team}? ${d.last} questions equal treatment`,(d,c)=>`${d.last} hints at favouritism inside ${c.team}`],
+ win:[(d,c)=>`${d.last} on ${c.track} win: "${c.q}"`,(d,c)=>`Bold words from ${d.last} after ${c.track} victory`,(d,c)=>`${d.last} wins and lets everyone know it`],
+ winBack:[(d,c)=>`${d.last} storms from P${c.grid} to win at ${c.track}`,(d,c)=>`From P${c.grid} to the top step: ${d.last} stuns ${c.track}`,(d,c)=>`Masterclass from ${d.last} at ${c.track}`],
+ wetWin:[(d,c)=>`Rain master ${d.last} conquers ${c.track}`,(d,c)=>`${d.last} dances through the downpour at ${c.track}`,(d,c)=>`Wet weather, familiar winner: ${d.last} at ${c.track}`,(d,c)=>`${d.last} keeps it on the island as others slide off`],
+ maiden:[(d,c)=>`At last: ${d.last} takes a first career win`,(d,c)=>`A star is born? ${d.last} breaks through at ${c.track}`],
+ champ:[(d,c)=>`${d.last} crowned champion`,(d,c)=>`Title glory for ${d.last}`],runner:[(d,c)=>`${d.last} vows revenge after losing the title`,(d,c)=>`So close: ${d.last} left to rue missed chances`],
+ blocker:[(d,c)=>`${d.last} plays rear gunner to frustrate ${c.rival?.last||'a title rival'}`,(d,c)=>`${c.rival?.last||'Title rival'} cries foul over ${d.last}'s defending`],
+ podium:[(d,c)=>`${d.last} unhappy with P${c.pos}: "${c.q}"`,(d,c)=>`Podium, but no smiles: ${d.last} questions the pit wall`],
+ dnq:[(d,c)=>`${c.team} in crisis after ${d.last} fails to qualify`,(d,c)=>`Pressure mounts at ${c.team} after ${c.track} wipe-out`]};
+const head=(k,d,c)=>{const l=HL[k];const r=d.lh??=[];let o=l.map((f,i)=>i).filter(i=>!r.includes(k+i));if(!o.length)o=l.map((f,i)=>i);const i=pick(o);r.push(k+i);if(r.length>6)r.shift();return l[i](d,c)};
+function talk(e,sim){const res=sim.res,out=[],used=new Set(),tr=TRACKS[e.t].name,fin=S.cal.indexOf(e)===S.cal.length-1&&sim.kind==='r';let press=null,ps=0;
+ const add=(d,k,c={})=>{if(!d||used.has(d.id)||out.length>=4)return;used.add(d.id);const ctx={track:tr,...c};const q=quote(d,k,ctx);out.push(q);
   // mood: moving over hurts selfish drivers more; refusing orders or slating the team strains the relationship
-  if(k==='gave')d.mood-=(100-(d.team??50))/12;if(k==='refused')d.mood-=6;if(k==='win')d.mood+=3;if(q.tone==='o'&&(k==='gave'||k==='refused'||k==='mech'||k==='back'))d.mood-=3;d.mood=clamp(d.mood,0,100)};
+  if(k==='gave')d.mood-=(100-(d.team??50))/12;if(k==='refused')d.mood-=6;if(k==='win'||k==='maiden'||k==='winBack'||k==='wetWin')d.mood+=3;
+  if(q.tone==='o'&&['gave','refused','mech','back','grumble','dnq','podium'].includes(k))d.mood-=3;d.mood=clamp(d.mood,0,100);
+  // media attention: outspoken lines get coverage, and coverage builds a profile
+  d.pop=clamp((d.pop??30)+(q.tone==='o'?.8:q.tone==='n'?.3:0)*(100-(d.pop??30))/60,0,100);
+  const score=(q.tone==='o'?3:q.tone==='n'?1:.3)+({refused:4,champ:6,maiden:4,mech:1.5,grumble:2,gave:1.5,blocker:2,winBack:2,wetWin:1.5,dnq:2,runner:3}[k]||0)+(k.startsWith('win')||k==='win'?1:0);
+  if(HL[k]&&score>ps&&(q.tone==='o'||['champ','maiden','winBack','wetWin','refused','blocker','dnq','runner'].includes(k))){ps=score;press={id:d.id,t:head(k,d,{...ctx,team:T(d.tm)?.name||'the team',q:q.txt})}}};
  if(sim.kind==='r')for(const x of res){const d=D(x.id);if(!d)continue;const self=(100-(d.team??50))/100,loud=(d.media??50)/100,mate=res.find(y=>y.tm===x.tm&&y.id!==x.id);
   // weekly mood: beaten by your team-mate stings, more so for self-first drivers; breakdowns anger the outspoken
-  let dm=0;if(mate&&mate.pos<x.pos)dm-=1+2*self;else if(mate)dm+=.7;if(x.pts)dm+=.8;if(x.st==='dnf'&&!/crash/.test(x.gap))dm-=1.5+2.5*loud;d.mood=clamp((d.mood??60)+dm,0,100)}
- const w=res[0];if(w&&w.st==='fin'&&sim.kind==='r')add(D(w.id),'win');
+  let dm=0;if(mate&&mate.pos<x.pos)dm-=1+2*self;else if(mate)dm+=.7;if(x.pts)dm+=.8;if(x.st==='dnf'&&!/crash/.test(x.gap))dm-=1.5+2.5*loud;d.mood=clamp((d.mood??60)+dm,0,100);
+  // popularity follows results, and big teams get more airtime
+  {const g=(x.pos===1&&x.st==='fin'?3:x.pos<=3&&x.st==='fin'?1.2:x.pts?.3:0)+(tStars(T(x.tm))>=4?.15:0);d.pop=clamp((d.pop??30)+g*(100-(d.pop??30))/60-.15,0,100)}}
+ const mate=x=>D(res.find(y=>y.tm===x.tm&&y.id!==x.id)?.id);
+ if(fin){const st=stand();const c=D(st.dr[0]?.id),r=D(st.dr[1]?.id);add(c,'champ',{rival:r});add(r,'runner',{rival:c})}
+ const w=res[0];if(w&&w.st==='fin'){const d=D(w.id),k=d&&sim.kind==='r'&&d.cw+(stand().dr.find(x=>x.id===d.id)?.w||0)===1?'maiden':e.wet?'wetWin':w.grid>=6?'winBack':'win';add(d,k,{grid:w.grid,pos:1})}
  for(const v of sim.ev){if(v.pos>10)continue;
-  if(v.k==='to'||v.k==='ps'&&!v.ok&&!v.back){const a=D(v.id),b=D(v.tid);if(v.ok||(v.k==='ps'&&!v.no)){add(a,'gave',b);if(R()<.5)add(b,'got',a)}else add(a,'refused',b)}
-  if(v.k==='ps'&&v.back)add(D(v.id),'back')}
- for(const x of res.filter(x=>x.st==='dnf'&&x.grid<=8))add(D(x.id),/crash/.test(x.gap)?'crash':'mech');
- return out}
+  if(v.k==='to'||v.k==='ps'&&!v.ok&&!v.back){const a=D(v.id),b=D(v.tid);if(v.ok||(v.k==='ps'&&!v.no)){add(a,'gave',{mate:b});if(R()<.5)add(b,'got',{mate:a})}else add(a,'refused',{mate:b})}
+  if(v.k==='ps'&&v.back)add(D(v.id),'back');
+  if(v.k==='blk'){const a=D(v.id);add(a,'blocker',{rival:D(v.tid),mate:mate({tm:a?.tm})})}}
+ const cb=res.filter(x=>x.st==='fin'&&x.pos>1).sort((a,b)=>(b.grid-b.pos)-(a.grid-a.pos))[0];if(cb&&cb.grid-cb.pos>=8&&R()<.6)add(D(cb.id),'comeback',{grid:cb.grid,pos:cb.pos});
+ for(const x of res.filter(x=>x.st==='dnf'&&x.grid<=8)){const t1=sim.ev.some(v=>v.k==='t1'&&v.txt.includes(D(x.id)?.code));add(D(x.id),t1?'t1':/crash/.test(x.gap)?'crash':'mech')}
+ for(const x of res.slice(1,3))if(x.st==='fin'&&R()<.45)add(D(x.id),'podium',{pos:x.pos});
+ // a self-first, outspoken driver beaten by a team-mate who started behind
+ for(const x of res){const d=D(x.id),m=res.find(y=>y.tm===x.tm&&y.id!==x.id);if(d&&m&&x.st==='fin'&&m.st==='fin'&&m.pos<x.pos&&m.grid>x.grid&&(d.team??50)<40&&(d.media??50)>60&&R()<.5)add(d,'grumble',{mate:D(m.id)})}
+ if(sim.kind==='r'){const dq=(e.q||[]).filter(x=>x.dnq&&tStars(T(x.tm))>=3);if(dq.length)add(D(dq[0].id),'dnq')}
+ if(press){(S.press??=[]).unshift({y:S.year,r:S.cal.indexOf(e)+1,id:press.id,t:press.t});S.press.length=Math.min(S.press.length,200)}
+ return{q:out,press:press?.t||null}}
 function commit(e,sim){const lead0=sim.kind!=='q'?stand().dr[0]?.id:null;e[sim.kind]=sim.res;e.step++;(e.lc??={})[sim.kind]=sim.lc;
  if(sim.kind==='r')for(const x of sim.res)if(x.st==='dnf'&&/crash/.test(x.gap)&&R()<.12)injure(D(x.id),T(x.tm));
  if(sim.kind==='r'){const w=sim.res[0];if(w){(S.tw[e.t]??=[]).unshift({y:S.year,id:w.id,tm:w.tm});
@@ -582,7 +667,7 @@ function commit(e,sim){const lead0=sim.kind!=='q'?stand().dr[0]?.id:null;e[sim.k
   const R0=S.rec??={},d=D(w.id),tr=TRACKS[e.t].name,set=(k,v,better)=>{if(!R0[k]||better(v,R0[k].v))R0[k]={v,id:w.id,tm:w.tm,y:S.year,tr}};
   if(d)set('young',d.age,(a,b)=>a<b);if(d)set('old',d.age,(a,b)=>a>b);set('grid',w.grid,(a,b)=>a>b);
   const c=R0.cur;R0.cur=c&&c.id===w.id?{id:w.id,n:c.n+1}:{id:w.id,n:1};set('streak',R0.cur.n,(a,b)=>a>b)}}
- if(sim.kind!=='q'){const r=report(e,sim,lead0);if(r)(e.rep??={})[sim.kind]=r;if(S.cal.includes(e))(e.quo??={})[sim.kind]=talk(e,sim)}}
+ if(sim.kind!=='q'){const r=report(e,sim,lead0);if(r)(e.rep??={})[sim.kind]=r;if(S.cal.includes(e)){const tk=talk(e,sim);(e.quo??={})[sim.kind]=tk.q;if(tk.press)(e.press??={})[sim.kind]=tk.press}}}
 function simStep(){const e=cur(),k=steps(e)[e.step];if(k==='q')simQuali(e);else commit(e,simRace(e,k==='s'))}
 function simWeekend(){const e=cur();while(e.step<steps(e).length)simStep()}
 const INNO="double diffuser,blown floor,flexing front wing,tuned mass damper,stalling rear wing,ride height trick,exhaust-blown diffuser,porpoising fix,radical sidepod concept,dual-axis steering,underfloor vortex trick,brake-heat recovery,interlinked suspension,slotted floor edge".split(',');
@@ -663,6 +748,7 @@ function awards(st){const n=st.dr.length,aw={};
   const mate=st.dr.find(y=>y.id===h.id),share=(x.pts+1)/(x.pts+(mate?.pts||0)+2);
   const sc=.35*share+.25*(r?h.r[0]/r:.5)+.15*h.q[0]/q+.25*(1-i/n);if(sc>bs){bs=sc;best=x}});
  if(best)aw.doty={id:best.id,tm:best.tm};
+ {const ff=[...S.drivers].filter(d=>d.st==='race').sort((a,b)=>(b.pop??0)-(a.pop??0))[0];if(ff){aw.fan={id:ff.id,tm:ff.tm};(ff.awd??=[]).push(`${S.year} Fan Favourite`)}}
  const rk=st.dr.find(x=>{const d=D(x.id);return d&&!d.cs&&!d.hist.some(h=>h.k==='f')});if(rk)aw.roty={id:rk.id,tm:rk.tm,pos:st.dr.indexOf(rk)+1};
  // overachievers: finishing position against where the car started the year
  const tm=st.tm.filter(x=>T(x.id)?.act),byCar=[...tm].sort((a,b)=>(T(b.id).c0??T(b.id).car)-(T(a.id).c0??T(a.id).car));
@@ -694,7 +780,7 @@ function newSeason(){
   t.pres=clamp(t.pres+(n/2-p)*1.6+rnd(-3,3),0,100);t.fresh=0;
   // income for next season: prize money (flatter than results), sponsors follow prestige, owners top up
   t.own=clamp((t.own??20)+gauss()*4,0,95);const pz=65-p*40/Math.max(1,n-1);
-  t.inc={prize:Math.round(pz),spon:Math.round(t.pres*.6),own:Math.round(t.own)};t.bud=clamp(pz+t.pres*.6+t.own+rnd(-6,6),25,200);
+  const mk=S.drivers.filter(d=>d.tm===t.id&&d.st==='race').reduce((a,d)=>a+(d.pop??30),0)*.12;t.inc={prize:Math.round(pz),spon:Math.round(t.pres*.6),mkt:Math.round(mk),own:Math.round(t.own)};t.bud=clamp(pz+t.pres*.6+mk+t.own+rnd(-6,6),25,200);
   t.hist[t.hist.length-1].w=st.tm[p].w;t.hist[t.hist.length-1].fuel=t.fuel});
  const regs=y%4===0,mean=order.reduce((s,t)=>s+t.car,0)/n;
  if(regs)N('r','New technical regulations arrive. Every car is redesigned and the order resets.');
@@ -719,7 +805,8 @@ function newSeason(){
   const big=R()<.18;const t=addTeam(y,big?{car:rnd(77,83),bud:rnd(150,175),pres:rnd(40,60),rel:rnd(.91,.95),own:rnd(80,95)}:{});
   added++;N('j',big?`Manufacturer ${t.name} enters the championship with a factory budget`:`${t.name} is granted an entry for ${y}`)}
  // drivers develop and age
- for(const d of S.drivers){if(d.st==='ret')continue;d.age++;
+ for(const d of S.drivers){if(d.st==='ret')continue;d.age++;d.pop=(d.pop??30)*.85+4;
+  if(d.age>29)d.aggr=clamp((d.aggr??50)-rnd(0,2.5),5,95);d.team=clamp((d.team??50)+rnd(-1,2)+(d.ct?-1:0),5,95);d.media=clamp((d.media??50)+gauss()*3+(d.ct?1.5:0),5,95);
   if(d.age<=25){d.pace+=(d.pot-d.pace)*rnd(.15,.45);d.race+=rnd(0,3);d.cons+=rnd(0,3)}
   else if(d.age<=31){d.pace+=gauss()*1.2;d.race+=rnd(-.5,1.5);d.cons+=rnd(-.5,1.5)}
   else{d.pace-=(d.age-31)*rnd(.3,1);d.race+=rnd(-1,1);d.cons+=rnd(-1,1)}
@@ -750,7 +837,7 @@ function newSeason(){
  }
  for(let pass=0;pass<4;pass++)for(const t of byAtt.filter(t=>t.act)){
   while(seats(t)<2){const pool=S.drivers.filter(d=>d.st==='fa');
-   const sc=d=>ovr(d)+rnd(0,5)+(t.bud<80?(d.pot-d.pace)*.25-(ovr(d)>88?8:0):0)-(d.age>35?4:0)+(d.prev===t.id?2:0)+(d.acad&&d.acad!==t.id&&byAtt.indexOf(t)>=byAtt.length/2?5:0);
+   const sc=d=>ovr(d)+rnd(0,5)+(d.pop??30)*(t.bud<100?.06:.02)+(t.bud<80?(d.pot-d.pace)*.25-(ovr(d)>88?8:0):0)-(d.age>35?4:0)+(d.prev===t.id?2:0)+(d.acad&&d.acad!==t.id&&byAtt.indexOf(t)>=byAtt.length/2?5:0);
    let best=null,bs=-1e9;for(const d of pool){const s=sc(d);if(s>bs){bs=s;best=d}}
    if(!best)best=mkDriver({age:ri(20,27),pace:rnd(66,76),race:rnd(60,72),cons:rnd(60,74)});
    sign(best,t,y+ri(0,2))}}
@@ -894,9 +981,10 @@ function vProf(){const [k,v]=S.ui.prof.split(':'),id=+v,x=`<button class="btn x"
   const prog=[...d.hist.filter(h=>h.o!=null).map(h=>({y:h.y,o:h.o})),{y:S.year,o:ovr(d)}].filter((p,i,a)=>a.findIndex(q=>q.y===p.y)===i);
   return `${x}<p class="sub">${flag(d.nat)}${NAT[d.nat]?.[0]||''} · ${d.age} years old · ${esc(d.code)}</p><h2 style="margin:4px 0 6px;font-size:32px">${esc(dname(d))}</h2><p style="margin:0">${status}</p>
    ${ac?`<p style="margin:4px 0 0">Member of the ${tLabel(ac)} junior academy${t&&t!==ac?', placed here for experience':''}</p>`:gr?`<p class="sub" style="margin:4px 0 0">Graduate of the ${esc(gr.name)} academy</p>`:''}
-   <div class="kpis"><div><span>Rating</span>${stars(dStars(d))}</div><div><span>Titles</span><b>${d.ct}</b></div><div><span>Wins</span><b>${d.cw+(me?.w||0)}</b></div><div><span>Podiums</span><b>${d.cp+(me?.pod||0)}</b></div><div><span>Starts</span><b>${d.cs}</b></div>${me&&d.st!=='jr'?`<div><span>${S.year} standing</span><b>P${rank}, ${me.pts} pts</b></div>`:''}</div>
+   <div class="kpis"><div><span>Rating</span>${stars(dStars(d))}</div><div><span>Titles</span><b>${d.ct}</b></div><div><span>Wins</span><b>${d.cw+(me?.w||0)}</b></div><div><span>Podiums</span><b>${d.cp+(me?.pod||0)}</b></div><div><span>Starts</span><b>${d.cs}</b></div><div><span>Popularity</span><b>${Math.round(d.pop??0)}</b></div>${me&&d.st!=='jr'?`<div><span>${S.year} standing</span><b>P${rank}, ${me.pts} pts</b></div>`:''}</div>
    ${(()=>{const tb=(l,r,v)=>`<div class="trait"><span>${l}</span><div><b style="left:${v}%"></b></div><span>${r}</span></div>`,md=d.mood??60;
     return `<h3>Personality: ${persona(d)}</h3>${tb('Patient','Aggressive',d.aggr??50)}${tb('Self-first','Team player',d.team??50)}${tb('Reserved','Outspoken',d.media??50)}${d.st==='race'?`<p class="sub" style="margin-top:6px">Relationship with ${esc(t?.name||'the team')}: <b>${md>72?'Strong':md>50?'Good':md>35?'Strained':'Breaking down'}</b></p>`:''}`})()}
+   ${(()=>{const pr=(S.press||[]).filter(x=>x.id===d.id).slice(0,4);return pr.length?`<h3>In the press</h3>${pr.map(x=>`<div><span class="sub">${x.y} R${x.r}</span> ${esc(x.t)}</div>`).join('')}`:''})()}
    ${d.awd?.length?`<p style="margin:0 0 8px">${d.awd.slice(-4).reverse().map(a=>`<span class="tag">${esc(a)}</span>`).join(' ')}</p>`:''}
    ${(()=>{const h=h2h(d.id);if(!h)return '';const m=D(h.id);return `<h3>${S.year} vs team-mate ${m?esc(dname(m)):''}</h3><div class="h2h"><div><span class="sub">Qualifying</span><br><b>${h.q[0]} – ${h.q[1]}</b></div><div><span class="sub">Races (both finished)</span><br><b>${h.r[0]} – ${h.r[1]}</b></div></div>`})()}
    ${bar('Pace',d.pace)}${bar('Racecraft',d.race)}${bar('Consistency',d.cons)}${d.age<26?bar('Potential',d.pot):''}
@@ -906,7 +994,7 @@ function vProf(){const [k,v]=S.ui.prof.split(':'),id=+v,x=`<button class="btn x"
  const t=T(id);if(!t)return x+'<p>Team not found.</p>';const ds=S.drivers.filter(d=>d.tm===t.id&&(d.st==='race'||d.st==='inj')),acad=S.drivers.filter(d=>d.acad===t.id&&d.st!=='ret'),st=stand().tm,me=st.find(r=>r.id===t.id),inn=(S.inno||[]).filter(v=>v.tm===t.id);
  return `${x}<p class="sub">${flag(t.nat)}${NAT[t.nat]?.[0]||''} · in the championship since ${t.since}${t.act?'':` · withdrew after ${t.left}`}</p><h2 style="margin:4px 0 6px;font-size:32px">${sw(t.color)}${esc(t.name)}</h2>
   <div class="kpis"><div><span>Tier</span>${stars(tStars(t))}</div><div><span>Car</span><b>${t.car.toFixed(1)}</b></div><div><span>Concept</span><b>${FNAME[t.fuel||'B']}</b></div><div><span>Reliability</span><b>${(t.rel*100).toFixed(1)}%</b></div><div><span>Pit wall</span><b>${Math.round(stq(t)*100)}</b></div><div><span>Budget</span><b>${Math.round(t.bud)}M</b></div><div><span>Titles</span><b>${t.tt}</b></div><div><span>Wins</span><b>${t.tw+(me?.w||0)}</b></div></div>
-  ${t.inc?`<p class="sub">Income: ${t.inc.prize}M prize money, ${t.inc.spon}M sponsors, ${t.inc.own}M from the owners. Development spending is capped at 130M.</p>`:''}
+  ${t.inc?`<p class="sub">Income: ${t.inc.prize}M prize money, ${t.inc.spon}M sponsors, ${t.inc.mkt?t.inc.mkt+'M from driver marketing, ':''}${t.inc.own}M from the owners. Development spending is capped at 130M.</p>`:''}
   <h3>Drivers</h3>${ds.map(d=>`<div>${dLabel(d)} <span class="sub">${d.st==='inj'?'injured':`until ${d.until}`}${d.acad&&d.acad!==t.id?`, on loan from ${esc(T(d.acad)?.name||'')}`:''}</span></div>`).join('')||'<p class="sub">None</p>'}
   ${acad.length?`<h3>Junior academy</h3>${acad.map(d=>`<div>${dLabel(d)} <span class="sub">${d.age}, ${d.st==='jr'?SER[d.ser]:d.st==='race'?'racing for '+esc(T(d.tm)?.name||''):'free agent'}, potential ${d.pot.toFixed(0)}</span></div>`).join('')}`:''}
   ${t.act?`<h3>${S.year} best finish by round</h3><div class="form">${formChips(0,t.id)||'<span>No races yet</span>'}</div>`:''}
@@ -956,7 +1044,7 @@ function vWeek(){
   <h3 style="margin-top:16px">Past winners here</h3>${tw.length?tw.slice(0,5).map(w=>`<div>${w.y} · ${sw(T(w.tm)?.color||'#888')}${dLabel(D(w.id))}</div>`).join(''):'<div style="color:#c3c5ca">First visit this era</div>'}</div>`;
  const side=S.pending?`<ol class="tower" id="side"><li class="hd">Lights out</li></ol>`:facts;
  const done=st.filter((k,i)=>i<e.step);const sess=S.pending?null:(S.ui.sess&&done.includes(S.ui.sess)?S.ui.sess:done[done.length-1]);
- const res=sess?`<div class="row" style="justify-content:space-between;margin-top:26px"><h2 style="margin:0">${S.year} ${esc(tr.name)} ${SNAME[sess].toLowerCase()==='grand prix'?'Grand Prix':SNAME[sess].toLowerCase()}</h2><div class="seg" role="group" aria-label="Session">${done.map(k=>`<button class="btn ${k===sess?'on':''}" data-a="sess" data-v="${k}">${SNAME[k]}</button>`).join('')}</div></div>${sess==='q'&&e.q.some(x=>x.dnq)?`<p class="sub">${e.q.filter(x=>x.dnq).length} cars failed to make the ${G}-car grid.</p>`:''}${sess!=='q'&&e.rep?.[sess]?`<div class="report"><p class="hl">${e.rep[sess][0]}</p><ul>${e.rep[sess].slice(1).map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}${sess!=='q'&&e.quo?.[sess]?.length?`<div class="quotes">${e.quo[sess].map(q=>{const d=D(q.id);return `<blockquote>"${esc(q.txt)}"<span>${d?esc(dname(d))+', '+esc(T(d.tm)?.name||''):''}</span></blockquote>`}).join('')}</div>`:''}${rTable(e[sess],sess)}`:'';
+ const res=sess?`<div class="row" style="justify-content:space-between;margin-top:26px"><h2 style="margin:0">${S.year} ${esc(tr.name)} ${SNAME[sess].toLowerCase()==='grand prix'?'Grand Prix':SNAME[sess].toLowerCase()}</h2><div class="seg" role="group" aria-label="Session">${done.map(k=>`<button class="btn ${k===sess?'on':''}" data-a="sess" data-v="${k}">${SNAME[k]}</button>`).join('')}</div></div>${sess==='q'&&e.q.some(x=>x.dnq)?`<p class="sub">${e.q.filter(x=>x.dnq).length} cars failed to make the ${G}-car grid.</p>`:''}${sess!=='q'&&e.rep?.[sess]?`<div class="report"><p class="hl">${e.rep[sess][0]}</p><ul>${e.rep[sess].slice(1).map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}${sess!=='q'&&e.press?.[sess]?`<p class="press"><span>In the press</span>${esc(e.press[sess])}</p>`:''}${sess!=='q'&&e.quo?.[sess]?.length?`<div class="quotes">${e.quo[sess].map(q=>{const d=D(q.id);return `<blockquote>"${esc(q.txt)}"<span>${d?esc(dname(d))+', '+esc(T(d.tm)?.name||''):''}</span></blockquote>`}).join('')}</div>`:''}${rTable(e[sess],sess)}`:'';
  const lcv=sess&&sess!=='q'&&e.lc?.[sess]?`<h2>Lap chart</h2><p class="sub">Position at the end of every lap. Bold lines are the points finishers${S.fav?' and your team':''}; hover a line to pick it out.${e.lc[sess].wl.includes('1')?' Blue bands are rain.':''}${e.lc[sess].sc.length?' Yellow bands are safety car laps.':''}</p><div class="lcw" id="lcw" data-k="${sess}"><svg id="lc"></svg></div>`:'';
  const pn=e.step===0&&!S.pending&&S.rn?.length?`<h2>Paddock news since the last round</h2><ul class="news">${S.rn.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
  return `<div class="wkh"><div><h1>${esc(tr.name)}</h1><p class="sub">Round ${S.round+1} of ${S.cal.length} · ${esc(tr.place)} · ${e.sp?'Sprint weekend':'Standard weekend'}</p></div><div class="chips">${chips}${ent>G?`<span class="chip warn">${ent} entries for ${G} grid slots</span>`:''}</div></div>
@@ -979,6 +1067,7 @@ function how(){return `<details class="how"><summary>How the league works</summa
  <li>Team orders: in the second half of the season, a team whose title contender is running just behind a team-mate who can no longer win it will usually swap them. In the last four rounds they also back the clear leader of two contenders. Most drivers obey; one still in the fight themselves often refuses.</li>
  <li>At any point in a race, a team may let a clearly faster driver (fresher tyres, quicker car-driver combination) past a team-mate to chase the car ahead. If the faster driver hasn't passed within six laps, the place is handed back. Late in the season, a driver out of the title race defends far harder against a team-mate's title rival.</li>
  <li>Drivers have personalities. Aggressive drivers pass more but crash more and get caught up at turn 1 more often. Team players almost always obey team orders; self-first drivers often refuse. Outspoken drivers say what they think after the race. Moving over, refusing orders and public criticism wear down a driver's relationship with the team, and one that breaks down can end a contract early or make a driver easy to poach.</li>
+ <li>The media: every driver has a popularity rating that rises with results, big-team airtime and outspoken quotes, and fades a little each winter. Popular drivers bring sponsor money (driver marketing), so smaller teams weigh commercial pull when signing. After each race the press runs the loudest story, and the most popular driver wins Fan Favourite. Personalities shift with age: drivers calm down after 30 and champions get more outspoken.</li>
  <li>Crashes can bring out a safety car, which bunches the field and makes pit stops cheaper, so teams often pit early under it.</li>
  <li>Points: 25-18-15-12-10-8-6-4-2-1 in the Grand Prix, 8 down to 1 in sprints.</li>
  <li>Cars develop between every round. Bigger budgets upgrade faster, but teams further behind the leader gain faster too, because known solutions are easier to copy than new ones are to invent.</li>
@@ -991,7 +1080,7 @@ function vSeasonEnd(){
  const h=S.hist[0],st=stand();
  return `<section class="hero"><p class="sub">${h.y} season complete</p><h1>${esc(h.dc)} is champion</h1><p class="sub">${sw(h.dcc)}${esc(h.dct)} · ${h.dp} points, ${h.gap} clear of ${esc(h.ru)}</p>
  <div class="stats"><div><span>Constructors' title</span><b class="big" style="font-size:28px">${esc(h.cc)}</b></div><div><span>Different race winners</span><b class="big">${h.winners}</b></div><div><span>Failed qualifications</span><b class="big">${h.dnq}</b></div></div>
- ${h.aw?`<div class="awards">${h.aw.doty?`<div><span>Driver of the Year</span><b>${esc(dname(D(h.aw.doty.id)))}</b><span>${esc(T(h.aw.doty.tm)?.name||'')}, P${st.dr.findIndex(x=>x.id===h.aw.doty.id)+1} in the standings</span></div>`:''}${h.aw.roty?`<div><span>Rookie of the Year</span><b>${esc(dname(D(h.aw.roty.id)))}</b><span>${esc(T(h.aw.roty.tm)?.name||'')}, P${h.aw.roty.pos}</span></div>`:''}${h.aw.over?`<div><span>Overachievers</span><b>${esc(T(h.aw.over.tm)?.name||'')}</b><span>Car ranked P${h.aw.over.from}, finished P${h.aw.over.to}</span></div>`:''}</div>`:''}
+ ${h.aw?`<div class="awards">${h.aw.doty?`<div><span>Driver of the Year</span><b>${esc(dname(D(h.aw.doty.id)))}</b><span>${esc(T(h.aw.doty.tm)?.name||'')}, P${st.dr.findIndex(x=>x.id===h.aw.doty.id)+1} in the standings</span></div>`:''}${h.aw.roty?`<div><span>Rookie of the Year</span><b>${esc(dname(D(h.aw.roty.id)))}</b><span>${esc(T(h.aw.roty.tm)?.name||'')}, P${h.aw.roty.pos}</span></div>`:''}${h.aw.fan?`<div><span>Fan Favourite</span><b>${esc(dname(D(h.aw.fan.id)))}</b><span>The most talked-about driver in the paddock</span></div>`:''}${h.aw.over?`<div><span>Overachievers</span><b>${esc(T(h.aw.over.tm)?.name||'')}</b><span>Car ranked P${h.aw.over.from}, finished P${h.aw.over.to}</span></div>`:''}</div>`:''}
  <div class="row" style="margin-top:22px"><button class="btn p" data-a="newss">Start the ${h.y+1} off-season</button></div></section>
  <div class="cols"><div><h2>Drivers, top ten</h2>${dTable(st.dr.slice(0,10))}</div><div><h2>Constructors</h2>${cTable(st.tm)}</div></div>`;
 }
@@ -1032,8 +1121,8 @@ function vMarket(){
  if(k==='news'){const n=S.news.filter(x=>x.k==='t'||x.k==='o'||x.k==='a'||x.k==='g');return `<h1>Driver market</h1>${seg}${n.length?`<ul class="news">${n.slice(0,120).map(x=>`<li><b>${x.y}</b>${esc(x.t)}</li>`).join('')}</ul>`:'<p class="sub">The market opens at the end of the season. Moves, buyouts and retirements will appear here.</p>'}`}
  const list=sets[k][1].sort((a,b)=>ovr(b)-ovr(a));
  return `<h1>Driver market</h1><p class="sub">Contracts run out at the end of their final season. Top teams pick first, can buy out midfield stars, and cash-poor teams gamble on cheap high-potential rookies.</p>${seg}
- ${list.length?`<div class="scroll"><table><thead><tr><th>Driver</th><th class="n">Age</th><th>Rating</th><th class="n">Overall</th><th class="n">Pace</th><th class="n">Racecraft</th><th class="n">Consistency</th><th class="n">Potential</th><th>Style</th><th>Team</th><th class="n">Contract to</th><th class="n">Titles</th><th class="n">Wins</th></tr></thead><tbody>
- ${list.map(d=>`<tr${d.tm&&d.tm===S.fav?' class="fav"':''}><td>${dLabel(d)} <span class="sub">${esc(d.code)}</span></td><td class="n">${d.age}</td><td>${stars(dStars(d))}</td><td class="n"><b>${ovr(d).toFixed(0)}</b></td><td class="n">${d.pace.toFixed(0)}</td><td class="n">${d.race.toFixed(0)}</td><td class="n">${d.cons.toFixed(0)}</td><td class="n">${d.age<26?d.pot.toFixed(0):''}</td><td class="sub">${persona(d)}</td><td>${d.st==='jr'?'<span class="sub">Junior series</span>':tLabel(T(d.tm))}</td><td class="n">${d.st==='race'?d.until:''}</td><td class="n">${d.ct||''}</td><td class="n">${d.cw||''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Nobody here right now.</p>'}`}
+ ${list.length?`<div class="scroll"><table><thead><tr><th>Driver</th><th class="n">Age</th><th>Rating</th><th class="n">Overall</th><th class="n">Pace</th><th class="n">Racecraft</th><th class="n">Consistency</th><th class="n">Potential</th><th>Style</th><th class="n">Fans</th><th>Team</th><th class="n">Contract to</th><th class="n">Titles</th><th class="n">Wins</th></tr></thead><tbody>
+ ${list.map(d=>`<tr${d.tm&&d.tm===S.fav?' class="fav"':''}><td>${dLabel(d)} <span class="sub">${esc(d.code)}</span></td><td class="n">${d.age}</td><td>${stars(dStars(d))}</td><td class="n"><b>${ovr(d).toFixed(0)}</b></td><td class="n">${d.pace.toFixed(0)}</td><td class="n">${d.race.toFixed(0)}</td><td class="n">${d.cons.toFixed(0)}</td><td class="n">${d.age<26?d.pot.toFixed(0):''}</td><td class="sub">${persona(d)}</td><td class="n">${Math.round(d.pop??0)}</td><td>${d.st==='jr'?'<span class="sub">Junior series</span>':tLabel(T(d.tm))}</td><td class="n">${d.st==='race'?d.until:''}</td><td class="n">${d.ct||''}</td><td class="n">${d.cw||''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Nobody here right now.</p>'}`}
 function vCal(){
  return `<h1>${S.year} calendar</h1><p class="sub">${S.cal.length} rounds drawn from a pool of ${TRACKS.length} circuits. Twelve core events every year, the rest rotate. Open a round for its result.</p><div class="cal" style="margin-top:16px">${S.cal.map((e,i)=>{const tr=TRACKS[e.t],w=e.r?.[0],p=e.q?.[0];
  return `<details class="${i===S.round&&S.phase==='wk'?'cur':''}"><summary>${thumb(e.t)}<div><small>Round ${i+1}${e.sp?' · Sprint':''} · ${tr.len.toFixed(1)} km · ${tr.grid}-car grid</small><b>${esc(tr.name)}</b><small>${w?`Won by ${esc(dname(D(w.id)))}`:i===S.round&&S.phase==='wk'?'Up next':'Not yet run'}</small></div></summary>
@@ -1089,7 +1178,7 @@ function start(data){
  if(!S)newGame();
  for(const d of S.drivers)if(!d.nat){const rg=REG.find(r=>r.l.includes(d.last))||pickReg();d.nat=pick(rg.n)}
  for(const t of S.teams){t.nat||=natPick();if(!t.fuel)chooseFuel(t,S.cal);t.own??=clamp(t.bud-45-t.pres*.6,4,45)}
- for(const d of S.drivers){d.aggr??=trait();d.team??=trait();d.media??=trait();d.mood??=60;d.hist??=[];d.jp??=0;d.jw??=0;d.jn??=0;d.o0??=ovr(d);if(d.st==='jr'&&!d.ser){d.ser=d.age>=19?'A':'V';d.jcar=rnd(-2.5,2.5)}}
+ for(const d of S.drivers){d.pop??=clamp(15+(d.cw||0)*1.2+(d.ct||0)*8+(d.media??50)*.15+rnd(-5,5),3,95);d.aggr??=trait();d.team??=trait();d.media??=trait();d.mood??=60;d.hist??=[];d.jp??=0;d.jw??=0;d.jn??=0;d.o0??=ovr(d);if(d.st==='jr'&&!d.ser){d.ser=d.age>=19?'A':'V';d.jcar=rnd(-2.5,2.5)}}
  S.ui.prof=null;
  if(S.pending)A={t:0,spd:S.ui.spd||2,play:true};
  render();
