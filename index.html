@@ -52,7 +52,7 @@ canvas{display:block;width:100%}
 .tick div{background:rgba(15,16,18,.72);padding:1px 8px;border-radius:4px}
 .tower,.facts{margin:0;padding:6px;background:var(--asph);color:#fff;border-radius:12px;overflow:auto;font-size:14px}
 .tower{list-style:none}
-.tower li{display:grid;grid-template-columns:24px 4px 40px minmax(0,1fr) auto;gap:6px;align-items:center;padding:2px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
+.tower li{display:grid;grid-template-columns:24px 4px 40px 17px minmax(0,1fr) auto;gap:6px;align-items:center;padding:2px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
 .tower li:nth-child(odd){background:rgba(255,255,255,.04)}
 .tower li.fav{background:rgba(226,24,43,.35)}
 .tower li.out{opacity:.45}
@@ -126,6 +126,8 @@ details.how li{margin-bottom:6px;max-width:75ch}
 .awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0 0}
 .awards div{background:rgba(255,255,255,.06);border-radius:10px;padding:12px 14px}.awards span{display:block;font-size:13px;color:#c3c5ca}.awards b{font-size:18px}
 .h2h{display:flex;gap:24px;flex-wrap:wrap;margin:6px 0}.h2h b{font-size:22px}
+.tyc{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;font-size:10px;font-weight:800;color:#111;vertical-align:-3px;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.35)}
+.tys{white-space:nowrap}.tys .tyc{margin:0 2px 0 6px}.tys .tyc:first-child{margin-left:0}
 </style>
 </head>
 <body>
@@ -286,7 +288,7 @@ const dLabel=d=>d?`${flag(d.nat)}<button class="link" data-a="prof" data-v="d:${
 
 function uniqCode(last){const L=last.toUpperCase().replace(/[^A-Z]/g,'');const used=new Set(S.drivers.filter(d=>d.st!=='ret').map(d=>d.code));
  const c=[L.slice(0,3),L[0]+L.slice(2,4),L.slice(0,2)+L[L.length-1],L[0]+L[1]+'X'];for(const x of c)if(!used.has(x))return x;return L.slice(0,2)+ri(1,9)}
-function mkDriver(o){const rg=pickReg(),last=pick(rg.l),d={id:S.nid++,first:pick(rg.f),last,nat:pick(rg.n),age:ri(20,33),pace:70,race:70,cons:70,pot:80,tm:null,until:0,st:'fa',faY:0,prev:null,cw:0,cp:0,ct:0,cs:0,hist:[],jp:0,jw:0,jn:0,...o};d.code=uniqCode(d.last);d.o0=ovr(d);d.pot=Math.max(d.pot,d.pace);S.drivers.push(d);return d}
+function mkDriver(o){let rg,last,first;for(let k=0;k<40;k++){rg=pickReg();last=pick(rg.l);first=pick(rg.f);const l2=last,f2=first;if(!S.drivers.some(x=>x.st!=='ret'&&(x.last===l2&&(x.first===f2||k<20))))break}const d={id:S.nid++,first,last,nat:pick(rg.n),age:ri(20,33),pace:70,race:70,cons:70,pot:80,tm:null,until:0,st:'fa',faY:0,prev:null,cw:0,cp:0,ct:0,cs:0,hist:[],jp:0,jw:0,jn:0,...o};d.code=uniqCode(d.last);d.o0=ovr(d);d.pot=Math.max(d.pot,d.pace);S.drivers.push(d);return d}
 function mkJunior(ser='V'){const a=ser==='A',p=a?rnd(68,81):rnd(60,75);return mkDriver({age:a?ri(18,21):ri(16,17),pace:p,race:rnd(52,72)+(a?4:0),cons:rnd(52,74)+(a?4:0),pot:clamp(p+rnd(4,24),68,99),st:'jr',ser,jcar:rnd(-2.5,2.5)})}
 const SER={V:'Velo Cup',A:'Apex Series'};
 function teamName(){const used=new Set(S.teams.map(t=>t.name.split(' ')[0]));const f=TNAME.filter(n=>!used.has(n));return (f.length?pick(f):pick(TNAME)+' '+ri(2,9))+' '+pick(TSUF)}
@@ -362,6 +364,29 @@ function simQuali(e){
 }
 
 /* ---------- race ---------- */
+/* Tyres. Softs are quickest but wear fastest, hards the reverse. Past its life a tyre falls off a cliff:
+   wear per lap jumps 3.5x, so stretching a stint too far costs far more than an extra stop. */
+const CMP={s:{n:'soft',off:-.5,dm:1.75,lf:.55,c:'#ff3b3b'},m:{n:'medium',off:0,dm:1,lf:1,c:'#f5c400'},h:{n:'hard',off:.42,dm:.6,lf:1.55,c:'#f4f4f4'},i:{n:'intermediate',off:0,dm:1,lf:1.3,c:'#3dbb5a'}};
+const tyreLife=(tr,cp)=>Math.max(4,Math.round(tr.laps*clamp(.033/(tr.deg/LS(tr.base)),.3,.95)*CMP[cp].lf));
+const lapTyre=(tr,cp,a,life,k)=>CMP[cp].off*LS(tr.base)+tr.deg*CMP[cp].dm*k*(a+(a>life?2.5*(a-life):0));
+const tyc=cp=>`<span class="tyc" style="background:${CMP[cp].c}" title="${CMP[cp].n}">${cp.toUpperCase()}</span>`;
+const stq=t=>t.strat??=clamp(.45+(t.pres||20)/200+rnd(-.1,.15),.3,.97);
+// every dry strategy with up to three stops, using at least two compounds; cheapest version of each compound order
+const SCACHE={};
+function strats(ti){if(SCACHE[ti])return SCACHE[ti];const tr=TRACKS[ti],laps=tr.laps,P={},cps=['s','m','h'];
+ for(const cp of cps){const lf=tyreLife(tr,cp),a=[0];for(let n=1;n<=laps;n++)a[n]=a[n-1]+lapTyre(tr,cp,n,lf,1);P[cp]=a}
+ const best={},add=(seq,stops,c)=>{const k=seq.join('');if(!best[k]||c<best[k].c)best[k]={seq,stops,c}};
+ for(const a of cps)for(const b of cps)if(a!==b)for(let k=4;k<=laps-4;k++)add([a,b],[k],P[a][k]+P[b][laps-k]+tr.pit);
+ for(const a of cps)for(const b of cps)for(const c of cps){if(a===b&&b===c)continue;for(let k1=4;k1<=laps-8;k1+=2)for(let k2=k1+4;k2<=laps-4;k2+=2)add([a,b,c],[k1,k2],P[a][k1]+P[b][k2-k1]+P[c][laps-k2]+2*tr.pit)}
+ for(const a of cps)for(const b of cps)for(const c of cps)for(const d of cps){if(a===b&&b===c&&c===d)continue;for(const f of[[.22,.47,.72],[.25,.5,.75],[.28,.53,.78],[.2,.42,.66]]){const k=f.map(x=>Math.round(laps*x));add([a,b,c,d],k,P[a][k[0]]+P[b][k[1]-k[0]]+P[c][k[2]-k[1]]+P[d][laps-k[2]]+3*tr.pit)}}
+ return SCACHE[ti]=Object.values(best).sort((x,y)=>x.c-y.c)}
+// each pit wall picks from the best options with an error that shrinks with its strategy rating;
+// cars starting outside the top ten like a long first stint on hards, front-runners like softs for the start
+function pickStrat(ti,grid,q,laps){const SG=strats(ti);let b=SG[0],bv=1e9;
+ for(const x of SG.slice(0,12)){let v=x.c+gauss()*(1.5+(1-q)*9);if(grid>10&&x.seq[0]==='h')v-=4;if(grid<=6&&x.seq[0]==='s')v-=1.5;if(v<bv){bv=v;b=x}}
+ let last=2;const stops=b.stops.map(k=>{const v=clamp(k+Math.round(gauss()*(1+(1-q)*3)),last+2,laps-3);last=v;return v});
+ return{cp:b.seq[0],plan:stops.map((l,i)=>({l,cp:b.seq[i+1]})),seq:b.seq}}
+const stratName=seq=>`${['no','one','two','three'][seq.length-1]||seq.length-1}-stop`;
 const PTS=[25,18,15,12,10,8,6,4,2,1],SPTS=[8,7,6,5,4,3,2,1];
 function simRace(e,sprint){
  const tr=TRACKS[e.t],wet=e.wet,laps=sprint?Math.round(tr.laps/3):tr.laps,ls=LS(tr.base),base=tr.base+(wet?7*ls:0),
@@ -369,9 +394,12 @@ function simRace(e,sprint){
   wch=wet?(R()<.35?{a:ri(Math.round(laps*.3),Math.round(laps*.7)),b:laps+1}:null):(R()<tr.rain*.9?(()=>{const a=ri(Math.max(2,Math.round(laps*.15)),Math.round(laps*.8));return{a,b:a+ri(3,Math.max(4,Math.round(laps*.4)))}})():null),
   WL=[0,...Array.from({length:laps},(_,i)=>{const l=i+1;return wet?(wch?l<wch.a:true):(wch?l>=wch.a&&l<wch.b:false)?1:0})],fuel0=Math.min(tr.need,CAP.H)/(sprint?3:1),t1=SH[e.t].t1;
  const grid=e.q.filter(x=>!x.dnq);
- const cars=grid.map((g,i)=>{const d=D(g.id),t=T(g.tm),plan=[];
-  if(!sprint){if(R()<(tr.deg>.07?.55:.22))plan.push(Math.round(laps*rnd(.26,.38)),Math.round(laps*rnd(.58,.72)));else plan.push(Math.round(laps*rnd(.36,.62)))}
-  const fs=fuelSave(tr,t.fuel||'B',d.cons,sprint);return{ty:wet?'I':'S',mm:0,fs,fc:CB[t.fuel||'B']*ls+fs,id:g.id,tm:g.tm,code:d.code,g:i,p:perf(d,t,wet,e),sd:sdOf(d,false)*ls,rc:d.race,cons:d.cons,rel:t.rel,T:[0],pit:{},plan,age:0,out:0,dnfF:0,cum:0,best:1e9,st:'run'}});
+ const LF={s:tyreLife(tr,'s'),m:tyreLife(tr,'m'),h:tyreLife(tr,'h'),i:tyreLife(tr,'i')};
+ const cars=grid.map((g,i)=>{const d=D(g.id),t=T(g.tm),q=stq(t);let plan=[],cp,seq;
+  if(sprint)cp=laps<=LF.s?'s':'m';
+  else if(wet){cp='i';if(laps>LF.i)plan=[{l:Math.round(laps/2),cp:'i'}]}
+  else({cp,plan,seq}=pickStrat(e.t,i+1,q,laps));
+  const fs=fuelSave(tr,t.fuel||'B',d.cons,sprint);return{q,cp,seq,sts:[[cp,0]],ty:wet?'I':'S',mm:0,fs,fc:CB[t.fuel||'B']*ls+fs,id:g.id,tm:g.tm,code:d.code,g:i,p:perf(d,t,wet,e),sd:sdOf(d,false)*ls,rc:d.race,cons:d.cons,rel:t.rel,T:[0],pit:{},plan,age:0,out:0,dnfF:0,cum:0,best:1e9,st:'run'}});
  const ev=[],scs=[];let sc=0,scA=0;
  // Turn 1 on lap 1: the whole field arrives together, so this is where most crashes happen.
  // Risk rises in the packed midfield, with tight first corners, low-grip street tracks and rain.
@@ -392,21 +420,35 @@ function simRace(e,sprint){
   if(wch&&lap===wch.b&&!wet){const ld=cars.filter(c=>c.st==='run').sort((a,b)=>a.cum-b.cum)[0];if(ld)ev.push({t:ld.cum,txt:'The shower passes. Slicks are the tyre again',k:'wx'});firstSwap=1}
   const run=cars.filter(c=>c.st==='run').sort((a,b)=>a.cum-b.cum||a.g-b.g);
   if(isSC&&!scA)scA=run[0].cum;
+  for(const c of run)c.c0=c.cum;
   let m1=-1e9,m2=-1e9,ah=null,trig=false;
   for(const c of run){
    const mech=(1-c.rel)*1.1/laps,cr=(isSC?.15:1)*(100-c.cons)*.00004*tr.len/5*(w?3:1)*(c.ty==='S'&&w?2:1)*(lap===1?1.5:1),x=R();
    if(x<mech+cr){c.st='dnf';c.out=lap;c.dnfF=rnd(.05,.95);c.why=x<mech?pick(['engine','gearbox','hydraulics','power unit','brakes','suspension']):'crash';
     ev.push({t:c.cum+c.dnfF*base,txt:`${c.code} retires: ${c.why}`,k:'dnf'});if(c.why==='crash'?R()<.6:R()<.15)trig=true;continue}
-   let pl=0;const pp=c.plan[0];
+   let pl=0;const idx=run.indexOf(c);
+   // undercut: stuck close behind with a stop coming up, so pit now and use fresh tyres to jump the car ahead.
+   // The car ahead may cover by pitting next lap; how often depends on its pit wall.
+   {const pp=c.plan[0]?.l,ah=run[idx-1];if(!isSC&&!w&&lap>3&&pp>lap&&pp-lap<=6&&!c.uc&&ah&&ah.st==='run'&&c.c0-ah.c0<1.5&&ah.age>4&&ah.ty===c.ty&&R()<c.q*.5){
+    c.plan[0].l=lap;c.uc={id:ah.id,lap};if(ah.plan[0]&&ah.plan[0].l-lap<=10&&ah.plan[0].l>lap&&R()<ah.q*.55)ah.plan[0].l=lap+1}}
+   const pp=c.plan[0]?.l;
    if(lap===1&&c.dmg){pl=tr.pit+c.dmg;c.pit[1]=pl;c.age=0}
-   else if(pp!==undefined&&(lap===pp||(isSC&&pp-lap<=8&&pp>lap&&lap>2))){pl=isSC?tr.pit*.55:tr.pit;c.plan.shift();c.age=0;c.pit[lap]=pl}
+   else if(pp!==undefined&&(lap>=pp||(isSC&&pp-lap<=8&&lap>2))){pl=isSC?tr.pit*.55:tr.pit;const nx=c.plan.shift();c.cp=c.ty==='I'?'i':nx.cp;c.age=0;c.pit[lap]=pl;c.sts.push([c.cp,lap]);
+    if(idx<5)ev.push({t:c.cum+lb,txt:`${c.code} pits for ${CMP[c.cp].n}s${isSC?' under the safety car':''}`,k:'pit'})}
+   // a cheap stop under the safety car late on: fresh softs for the run to the flag
+   else if(isSC&&!c.plan.length&&c.ty==='S'&&laps-lap>3&&laps-lap<=LF.s&&c.age>LF.s*.5&&R()<c.q*.8){pl=tr.pit*.55;c.cp='s';c.age=0;c.pit[lap]=pl;c.sts.push(['s',lap]);
+    ev.push({t:c.cum+lb,txt:`${c.code} takes a cheap stop for softs under the safety car`,k:'pit',quiet:idx>9})}
    // wrong tyres for the conditions: most teams react within a couple of laps, a few gamble that it won't last
    const wrong=w?c.ty==='S':c.ty==='I';
    if(wrong){if(!c.mm)c.react=R()<.18?ri(3,7):ri(0,2);c.mm++}else{if(c.mm&&c.react>=3&&c.st==='run'&&lap>1)ev.push({t:c.cum,txt:`${c.code}'s gamble pays off: never stopped for ${w?'slicks':'intermediates'}`,k:'wx',quiet:c.g>12});c.mm=0}
-   if(wrong&&c.mm>c.react&&!pl){pl=isSC?tr.pit*.55:tr.pit;c.ty=w?'I':'S';c.mm=0;c.age=0;c.pit[lap]=pl;if(c.plan[0]&&c.plan[0]-lap<15)c.plan.shift();
+   if(wrong&&c.mm>c.react&&!pl){pl=isSC?tr.pit*.55:tr.pit;c.ty=w?'I':'S';c.mm=0;c.age=0;c.pit[lap]=pl;
+    // rebuild the plan for what is left: one set to the end if it lasts, otherwise one more stop
+    const Rl=laps-lap;if(w){c.cp='i';c.plan=!sprint&&Rl>LF.i?[{l:lap+Math.round(Rl/2),cp:'i'}]:[]}
+    else{c.cp=Rl<=LF.s*.9?'s':Rl<=LF.m*.9?'m':Rl<=LF.h*.9?'h':'m';c.plan=c.cp==='m'&&Rl>LF.m*.9?[{l:lap+Math.round(Rl*.45),cp:'h'}]:[]}
+    c.sts.push([c.cp,lap]);
     if(firstSwap){firstSwap=0;ev.push({t:c.cum+lb*.9,txt:`${c.code} first to switch to ${c.ty==='I'?'intermediates':'slicks'}`,k:'wx'})}}
    c.age++;
-   let raw=lb+(100-c.p)*.065*ls+c.fc+fuel0*(1-(lap-.5)/laps)*.03*ls+gauss()*c.sd*(w?1.7:1)+tr.deg*c.age*(sprint?.6:1)+pl+(w&&c.ty==='S'?8*ls:!w&&c.ty==='I'?3.5*ls:0);
+   let raw=lb+(100-c.p)*.065*ls+c.fc+fuel0*(1-(lap-.5)/laps)*.03*ls+gauss()*c.sd*(w?1.7:1)+lapTyre(tr,c.cp,c.age,LF[c.cp],sprint?.6:1)+pl+(w&&c.ty==='S'?8*ls:!w&&c.ty==='I'?3.5*ls:0);
    if(lap===1)raw+=c.g*.2+Math.abs(gauss())*.45*(1.25-c.rc/100);
    const prop=c.cum+raw;let fin;
    if(!ah)fin=isSC?c.cum+lb*1.4+pl:prop;
@@ -421,6 +463,9 @@ function simRace(e,sprint){
    c.cum=fin;c.T.push(fin);
    if(fin>m1){m2=m1;m1=fin;ah=c}else if(fin>m2)m2=fin;
   }
+  for(const c of cars)if(c.uc){const t2=cars.find(x=>x.id===c.uc.id);if(c.st!=='run'||t2.st!=='run'||lap-c.uc.lap>12){delete c.uc;continue}
+   const p2=Math.max(-1,...Object.keys(t2.pit).map(Number));if(p2>=c.uc.lap&&lap>p2){const ok=c.cum<t2.cum,pos=cars.filter(x=>x.st==='run'&&x.cum<Math.min(c.cum,t2.cum)).length;
+    ev.push({t:Math.max(c.cum,t2.cum),txt:ok?`${c.code} undercuts ${t2.code}`:`${t2.code} covers the undercut from ${c.code}`,k:'uc',ok,id:c.id,tid:t2.id,pos,quiet:pos>9&&c.tm!==S.fav&&t2.tm!==S.fav});delete c.uc}}
   if(sc>0){sc--;if(!sc){const ld=cars.filter(c=>c.st==='run').sort((a,b)=>a.cum-b.cum)[0];scs.push([scA,ld?ld.cum:scA]);scA=0;if(ld)ev.push({t:ld.cum,txt:'Safety car in, racing resumes',k:'sc'})}}
   else if((trig||(lap===1&&t1trig&&R()<.75))&&lap<laps-1){sc=ri(2,4);const ld=cars.filter(c=>c.st==='run').sort((a,b)=>a.cum-b.cum)[0];if(ld)ev.push({t:ld.cum-base*.5,txt:'Safety car deployed',k:'sc'})}
  }
@@ -433,14 +478,14 @@ function simRace(e,sprint){
  let fl=null;for(const c of run)if(!fl||c.best<fl.best)fl=c;
  const P=sprint?SPTS:PTS,f3=v=>(v<0?'-':'+')+Math.abs(v).toFixed(3);
  const res=[...run,...dnf].map((c,i)=>{const fin=c.st==='run';return{id:c.id,tm:c.tm,pos:i+1,grid:c.g+1,st:fin?'fin':'dnf',pts:fin?(P[i]||0):0,fl:c===fl,
-  fs:+c.fs.toFixed(2),gap:!fin?`DNF, ${c.why}`:i===0?fmtRace(c.fin):c.done<laps?`+${laps-c.done} lap${laps-c.done>1?'s':''}`:f3(c.fin-W)}});
+  fs:+c.fs.toFixed(2),ty:c.sts.map(([cp,l],j,a)=>[cp,(j+1<a.length?a[j+1][1]:fin?c.done:c.out)-l]).filter(x=>x[1]>0),gap:!fin?`DNF, ${c.why}`:i===0?fmtRace(c.fin):c.done<laps?`+${laps-c.done} lap${laps-c.done>1?'s':''}`:f3(c.fin-W)}});
  if(fl)ev.push({t:fl.T[fl.bl]||0,txt:`Fastest lap so far: ${fl.code} ${fmtLap(fl.best)}`,k:'fl',quiet:1});
  ev.sort((a,b)=>a.t-b.t);
  const end=Math.max(...run.map(c=>c.fin),1)+4;
  // lap chart: position of every running car at the end of each lap, one character per lap
  const lc={laps,wl:WL.join(''),sc:SCL,rows:cars.map(c=>({id:c.id,tm:c.tm,code:c.code,p:String.fromCharCode(64+c.g+1)}))};
  for(let l=1;l<=laps;l++){const on=cars.filter(c=>c.T.length>l).sort((a,b)=>a.T[l]-b.T[l]);on.forEach((c,i)=>{lc.rows.find(r=>r.id===c.id).p+=String.fromCharCode(65+i)})}
- return{kind:sprint?'s':'r',laps,base,cars:cars.map(({id,tm,code,g,T,pit,out,dnfF,st,done,fin})=>({id,tm,code,g,T,pit,out,dnfF,st,done,fin})),ev,scs,end,res,lc,wl:WL,fl:fl?{id:fl.id,t:fl.best}:null};
+ return{kind:sprint?'s':'r',laps,base,cars:cars.map(({id,tm,code,g,T,pit,out,dnfF,st,done,fin,sts})=>({id,tm,code,g,T,pit,out,dnfF,st,done,fin,sts})),ev,scs,end,res,lc,wl:WL,fl:fl?{id:fl.id,t:fl.best}:null};
 }
 const fmtLap=s=>`${Math.floor(s/60)}:${(s%60).toFixed(3).padStart(6,'0')}`;
 const fmtRace=s=>`${Math.floor(s/3600)}:${String(Math.floor(s%3600/60)).padStart(2,'0')}:${(s%60).toFixed(3).padStart(6,'0')}`;
@@ -457,6 +502,9 @@ function report(e,sim,lead0){const tr=TRACKS[e.t],res=sim.res,w=res[0];if(!w||w.
  const t1=sim.ev.find(v=>v.k==='t1');if(t1){const ns=t1.txt.replace('Turn 1 chaos: ','').replace(' tangle','').split(', ').map(c=>nm(D(sim.cars.find(x=>x.code===c)?.id)));out.push(`Turn 1 pile-up: ${ns.slice(0,-1).join(', ')} and ${ns[ns.length-1]}.`)}
  const big=res.filter(x=>x.st==='dnf'&&x.grid<=4);for(const x of big.slice(0,2))out.push(`${x.grid===1?'Pole sitter ':''}${nm(D(x.id))} retires from P${x.grid} on the grid (${esc(x.gap.replace('DNF, ',''))}).`);
  const nsc=sim.ev.filter(v=>v.k==='sc'&&/deployed/.test(v.txt)).length;if(nsc)out.push(`${nsc} safety car${nsc>1?'s':''}, ${(n=>`${n} retirement${n===1?'':'s'}`)(res.filter(x=>x.st==='dnf').length)}.`);
+ if(!sp&&!e.wet&&w.ty?.length){const n=w.ty.length-1,cars2=res.filter(x=>x.st==='fin').slice(0,10),stops=cars2.map(x=>x.ty.length-1),diff=stops.filter(k=>k!==n).length;
+  out.push(`${nm(wd)} won on a ${['no','one','two','three'][n]||n}-stop (${w.ty.map(x=>CMP[x[0]].n).join(', ')})${diff>=3?`; ${diff} of the top ten ran a different number of stops`:''}.`)}
+ const uc=sim.ev.filter(v=>v.k==='uc'&&v.pos<6);for(const v of uc.slice(0,2)){const a=nm(D(v.id)),b=nm(D(v.tid));out.push(v.ok?`${a} jumped ${b} with an undercut.`:`${b} covered ${a}'s undercut attempt.`)}
  const gam=sim.ev.find(v=>/gamble pays/.test(v.txt));if(gam)out.push(gam.txt+'.');
  if(!sp&&tr.thirsty){const a=active().sort((x,y)=>y.car-x.car),bot=new Set(a.slice(Math.ceil(a.length/2)).filter(t=>t.fuel==='H').map(t=>t.id)),hv=res.find(x=>x.st==='fin'&&x.pts&&bot.has(x.tm));
   if(hv)out.push(`Heavy-car gamble: ${nm(D(hv.id))} brings ${esc(T(hv.tm).name)} home P${hv.pos} on a track the light cars had to nurse.`)}
@@ -588,7 +636,7 @@ function newSeason(){
  const olds=new Map(order.map(t=>[t,t.car]));
  for(const t of order){const spend=Math.min(t.bud,130);if(t.nxB){t.car+=t.nxB*1.6;if(t.nxB>1)N('r',`${t.name}'s early switch to the ${y} car pays off`)}t.nx=0;t.nxB=0;
   t.car=t.car+(spend-95)*.035-(t.car-mean)*(regs?.45:.2)+gauss()*(regs?4.5:2.2);if(regs)t.ch=clamp(t.ch+gauss()*.6,-1,1);
-  t.rel=clamp(t.rel+gauss()*.01+(spend-95)*.0001,.88,.99);
+  t.rel=clamp(t.rel+gauss()*.01+(spend-95)*.0001,.88,.99);t.strat=clamp(stq(t)+gauss()*.04+(spend-95)*.0004,.3,.97);
   }
  const m2=order.reduce((s,t)=>s+t.car,0)/n;
  for(const t of order){t.car=clamp(t.car-m2+80,58,96);const old=olds.get(t);
@@ -730,8 +778,9 @@ function hud(sim,t,rank,pos){
   if(o.done&&t>=o.c.fin){gap=sim.res.find(r=>r.id===o.c.id)?.gap||'';if(i===0)gap='Winner'}
   else if(i>0){const gp=t-leaderTime(ld.c,o.d);gap=gp>lapAvg?`+${Math.floor(gp/lapAvg)} L`:'+'+Math.max(0,gp).toFixed(1)}
   else gap='Leader';
-  return `<li class="${o.c.tm===S.fav?'fav':''}"><span>${i+1}</span><i style="background:${T(o.c.tm)?.color}"></i><span class="c">${o.c.code}</span><span class="g">${gap}</span>${o.pit?'<span class="fl">PIT</span>':'<span></span>'}</li>`});
- const out=pos.filter(o=>o.dnf).map(o=>`<li class="out"><span>-</span><i style="background:${T(o.c.tm)?.color}"></i><span class="c">${o.c.code}</span><span class="g">Out</span><span></span></li>`);
+  const tc=o.c.sts?[...o.c.sts].reverse().find(x=>x[1]<o.d)?.[0]||o.c.sts[0][0]:null;
+  return `<li class="${o.c.tm===S.fav?'fav':''}"><span>${i+1}</span><i style="background:${T(o.c.tm)?.color}"></i><span class="c">${o.c.code}</span>${tc?tyc(tc):'<span></span>'}<span class="g">${gap}</span>${o.pit?'<span class="fl">PIT</span>':'<span></span>'}</li>`});
+ const out=pos.filter(o=>o.dnf).map(o=>`<li class="out"><span>-</span><i style="background:${T(o.c.tm)?.color}"></i><span class="c">${o.c.code}</span><span></span><span class="g">Out</span><span></span></li>`);
  tw.innerHTML=rows.join('')+out.join('');
  const evs=sim.ev.filter(v=>v.t<=t&&!v.quiet&&(v.k!=='ov'||v.pos<=10||v.tm===S.fav)).slice(-4);
  tk.innerHTML=evs.map(v=>`<div>${esc(v.txt)}</div>`).join('');
@@ -787,7 +836,7 @@ function vProf(){const [k,v]=S.ui.prof.split(':'),id=+v,x=`<button class="btn x"
    ${d.hist.length?`<h3>Career</h3><div class="scroll"><table><thead><tr><th class="n">Season</th><th>Series</th><th>Team</th><th class="n">Pos</th><th class="n">Pts</th><th class="n">Wins</th><th class="n">Rating</th></tr></thead><tbody>${[...d.hist].reverse().map(h=>`<tr><td class="n">${h.y}</td><td>${h.k==='f'?'Gridlock':h.k==='x'?'No seat':SER[h.k]}</td><td>${h.k==='f'?tLabel(T(h.tm)):h.tm?`<span class="sub">${esc(T(h.tm)?.name||'')} academy</span>`:''}</td><td class="n">${h.pos?'P'+h.pos:''}</td><td class="n">${h.pts??''}</td><td class="n">${h.w||''}</td><td class="n">${h.o.toFixed(0)}</td></tr>`).join('')}</tbody></table></div>`:''}`}
  const t=T(id);if(!t)return x+'<p>Team not found.</p>';const ds=S.drivers.filter(d=>d.tm===t.id&&(d.st==='race'||d.st==='inj')),acad=S.drivers.filter(d=>d.acad===t.id&&d.st!=='ret'),st=stand().tm,me=st.find(r=>r.id===t.id),inn=(S.inno||[]).filter(v=>v.tm===t.id);
  return `${x}<p class="sub">${flag(t.nat)}${NAT[t.nat]?.[0]||''} · in the championship since ${t.since}${t.act?'':` · withdrew after ${t.left}`}</p><h2 style="margin:4px 0 6px;font-size:32px">${sw(t.color)}${esc(t.name)}</h2>
-  <div class="kpis"><div><span>Tier</span>${stars(tStars(t))}</div><div><span>Car</span><b>${t.car.toFixed(1)}</b></div><div><span>Concept</span><b>${FNAME[t.fuel||'B']}</b></div><div><span>Reliability</span><b>${(t.rel*100).toFixed(1)}%</b></div><div><span>Budget</span><b>${Math.round(t.bud)}M</b></div><div><span>Titles</span><b>${t.tt}</b></div><div><span>Wins</span><b>${t.tw+(me?.w||0)}</b></div></div>
+  <div class="kpis"><div><span>Tier</span>${stars(tStars(t))}</div><div><span>Car</span><b>${t.car.toFixed(1)}</b></div><div><span>Concept</span><b>${FNAME[t.fuel||'B']}</b></div><div><span>Reliability</span><b>${(t.rel*100).toFixed(1)}%</b></div><div><span>Pit wall</span><b>${Math.round(stq(t)*100)}</b></div><div><span>Budget</span><b>${Math.round(t.bud)}M</b></div><div><span>Titles</span><b>${t.tt}</b></div><div><span>Wins</span><b>${t.tw+(me?.w||0)}</b></div></div>
   ${t.inc?`<p class="sub">Income: ${t.inc.prize}M prize money, ${t.inc.spon}M sponsors, ${t.inc.own}M from the owners. Development spending is capped at 130M.</p>`:''}
   <h3>Drivers</h3>${ds.map(d=>`<div>${dLabel(d)} <span class="sub">${d.st==='inj'?'injured':`until ${d.until}`}${d.acad&&d.acad!==t.id?`, on loan from ${esc(T(d.acad)?.name||'')}`:''}</span></div>`).join('')||'<p class="sub">None</p>'}
   ${acad.length?`<h3>Junior academy</h3>${acad.map(d=>`<div>${dLabel(d)} <span class="sub">${d.age}, ${d.st==='jr'?SER[d.ser]:d.st==='race'?'racing for '+esc(T(d.tm)?.name||''):'free agent'}, potential ${d.pot.toFixed(0)}</span></div>`).join('')}`:''}
@@ -814,8 +863,8 @@ function rTable(res,kind){
   for(const x of res){const s=x.dnq?4:x.ko;if(s!==sec){sec=s;rows+=`<tr class="sec"><td colspan="6">${{3:'Top ten shootout (Q3)',2:'Knocked out in Q2',1:`Knocked out in Q1, starting P${Math.min(19,G)} to P${G}`,4:'Did not qualify'}[s]}</td></tr>`}
    const d=D(x.id),t=T(x.tm);rows+=`<tr${x.dnq?' class="dnq"':fav(x)}><td class="n">${x.dnq?'DNQ':x.pos}</td><td>${dLabel(d)}</td><td>${tLabel(t)}</td>${[0,1,2].map(i=>`<td class="n">${x.q[i]?fmtLap(x.q[i]):''}</td>`).join('')}</tr>`}
   return `<div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Driver</th><th>Team</th><th class="n">Q1</th><th class="n">Q2</th><th class="n">Q3</th></tr></thead><tbody>${rows}</tbody></table></div>`}
- return `<div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Driver</th><th>Team</th><th class="n">Grid</th><th class="n">Time / gap</th><th class="n">Pts</th></tr></thead><tbody>${res.map(x=>{const d=D(x.id),t=T(x.tm);const ch=x.grid-x.pos;
-  return `<tr${fav(x)}><td class="n">${x.st==='dnf'?'DNF':x.pos}</td><td>${dLabel(d)}${x.fl?'<span class="tag g">Fastest lap</span>':''}${x.fs>.15&&x.st==='fin'?'<span class="tag g">Saved fuel</span>':''}</td><td>${tLabel(t)}</td><td class="n">${x.grid}${x.st==='fin'&&ch?` <span class="sub">${ch>0?'▲'+ch:'▼'+(-ch)}</span>`:''}</td><td class="n">${esc(x.gap)}</td><td class="n"><b>${x.pts||''}</b></td></tr>`}).join('')}</tbody></table></div>`;
+ return `<div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Driver</th><th>Team</th><th class="n">Grid</th><th>Tyres</th><th class="n">Time / gap</th><th class="n">Pts</th></tr></thead><tbody>${res.map(x=>{const d=D(x.id),t=T(x.tm);const ch=x.grid-x.pos;
+  return `<tr${fav(x)}><td class="n">${x.st==='dnf'?'DNF':x.pos}</td><td>${dLabel(d)}${x.fl?'<span class="tag g">Fastest lap</span>':''}${x.fs>.15&&x.st==='fin'?'<span class="tag g">Saved fuel</span>':''}</td><td>${tLabel(t)}</td><td class="n">${x.grid}${x.st==='fin'&&ch?` <span class="sub">${ch>0?'▲'+ch:'▼'+(-ch)}</span>`:''}</td><td class="tys">${(x.ty||[]).map(([cp,n])=>`${tyc(cp)}${n}`).join('')}</td><td class="n">${esc(x.gap)}</td><td class="n"><b>${x.pts||''}</b></td></tr>`}).join('')}</tbody></table></div>`;
 }
 function vWeek(){
  if(S.phase==='end')return vSeasonEnd();
@@ -834,6 +883,7 @@ function vWeek(){
   <p style="margin:12px 0 0">Overtaking</p><div class="meter"><b style="width:${tr.ov*100}%"></b></div>
   <p style="margin:10px 0 2px">Fuel tanks: light ${CAP.L}, balanced ${CAP.B}, heavy ${CAP.H} kg</p><div style="color:#c3c5ca;font-size:14px">${tr.need>CAP.H?'Everyone must save fuel here.':tr.need>CAP.B?'Only heavy cars can push all race.':tr.need>CAP.L?'Light cars must save fuel.':'Short race: light cars fly.'}</div>
   <p style="margin:10px 0 0">Tyre wear</p><div class="meter"><b style="width:${(tr.deg/LS(tr.base)-.03)/.07*100}%"></b></div>
+  <div style="color:#c3c5ca;font-size:14px;margin-top:6px">Tyre life ${['s','m','h'].map(cp=>`${tyc(cp)} ${tyreLife(tr,cp)}`).join(' ')} laps. Fastest on paper: ${(x=>`${stratName(x.seq)}, ${x.seq.map(c=>CMP[c].n).join(' then ')}`)(strats(e.t)[0])}.</div>
   <h3 style="margin-top:16px">Past winners here</h3>${tw.length?tw.slice(0,5).map(w=>`<div>${w.y} · ${sw(T(w.tm)?.color||'#888')}${dLabel(D(w.id))}</div>`).join(''):'<div style="color:#c3c5ca">First visit this era</div>'}</div>`;
  const side=S.pending?`<ol class="tower" id="side"><li class="hd">Lights out</li></ol>`:facts;
  const done=st.filter((k,i)=>i<e.step);const sess=S.pending?null:(S.ui.sess&&done.includes(S.ui.sess)?S.ui.sess:done[done.length-1]);
@@ -854,6 +904,9 @@ function how(){return `<details class="how"><summary>How the league works</summa
  <li>Weather can change mid-race. A dry race can get a shower of unknown length, and a wet one can dry out. Cars on the wrong tyres lose about 8 seconds a lap. Most teams pit within two laps; a few gamble that the shower will pass.</li>
  <li>Below the championship sit two junior series: the Velo Cup for 16 and 17 year olds and the Apex Series above it. Top teams run academies, place their juniors at smaller teams for experience, and call them up when they are ready. When a driver is injured in a crash, the team's substitute often comes from an academy.</li>
  <li>Each team's budget is its income for the year: prize money (flatter than results), sponsors who follow prestige, and what the owners put in. Poorly funded, unpopular teams are the ones that fold.</li>
+ <li>Three dry tyres: softs are about half a second a lap quicker than mediums but wear nearly twice as fast; hards are slower but last about half as long again. Every tyre has a life, and past it the wear rate jumps, so overstretching a stint costs more than an extra stop. Dry Grand Prix strategies must use two compounds.</li>
+ <li>Before the race each pit wall works out the quickest strategies for the track and picks one. Better pit walls (a team rating) make fewer mistakes. Cars starting outside the top ten often start on hards and run long, hoping for a safety car.</li>
+ <li>Undercuts: a car stuck within a second and a half of the one ahead may pit early, because fresh tyres are faster than worn ones. The car ahead can cover by pitting the next lap. Late safety cars tempt teams into a cheap stop for softs.</li>
  <li>Crashes can bring out a safety car, which bunches the field and makes pit stops cheaper, so teams often pit early under it.</li>
  <li>Points: 25-18-15-12-10-8-6-4-2-1 in the Grand Prix, 8 down to 1 in sprints.</li>
  <li>Cars develop between every round. Bigger budgets upgrade faster, but teams further behind the leader gain faster too, because known solutions are easier to copy than new ones are to invent.</li>
@@ -969,7 +1022,7 @@ function start(data){
  if(S.pending)A={t:0,spd:S.ui.spd||2,play:true};
  render();
  if(!rafOn){rafOn=true;requestAnimationFrame(frame)}
- window.__gl={get S(){return S},simSeason,newSeason,render,chooseFuel,setSteal:v=>STEAL=v,TRACKS,fuelCost,CAP,CB,FS};
+ window.__gl={get S(){return S},simRace,strats,simSeason,newSeason,render,chooseFuel,setSteal:v=>STEAL=v,TRACKS,fuelCost,CAP,CB,FS};
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }

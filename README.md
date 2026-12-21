@@ -18,5 +18,6 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - Race reports with a headline and the storylines (maiden wins, drive of the day, turn 1 pile-ups, heavy-car steals, title lead changes).
 - Title-fight and constructors' points charts, teammate head-to-heads, and season awards (Driver of the Year, Rookie of the Year, Overachievers) and a records book.
 - The league has a back story: veteran drivers and established teams start with career wins and titles.
+- Race strategy: soft, medium and hard tyres with different pace, wear and a cliff past their life. Pit walls optimise one- to three-stop strategies per track and pick with an error that shrinks with their rating. Undercuts, covering stops, cheap safety-car stops and weather calls rebuild plans mid-race. Tyre stints show in the timing tower and results.
 
 Saves live in the browser's localStorage.
