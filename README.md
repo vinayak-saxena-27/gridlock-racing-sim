@@ -15,5 +15,8 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - Click any driver or team for a profile: ratings, rating progression, season form, career history, income breakdown.
 - Lap chart after every race, mid-race rain with tyre gambles, and crash injuries with substitute drivers.
 - Junior ladder: Velo Cup (16-17) and Apex Series (18-21) with their own standings. Top teams run academies and loan juniors to smaller teams for experience, then recall them when they are ready.
+- Race reports with a headline and the storylines (maiden wins, drive of the day, turn 1 pile-ups, heavy-car steals, title lead changes).
+- Title-fight and constructors' points charts, teammate head-to-heads, and season awards (Driver of the Year, Rookie of the Year, Overachievers).
+- The league has a back story: veteran drivers and established teams start with career wins and titles.
 
 Saves live in the browser's localStorage.

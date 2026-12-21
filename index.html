@@ -119,6 +119,13 @@ details.how li{margin-bottom:6px;max-width:75ch}
 .lcw polyline{fill:none;stroke-linejoin:round}.lcw polyline:hover{stroke-width:4!important;opacity:1!important}
 .link{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.report{border-left:4px solid var(--red);padding:4px 0 4px 16px;margin:24px 0 0}
+.report .hl{font-size:22px;font-weight:700;line-height:1.25;margin:0 0 6px}
+.report ul{margin:0;padding-left:18px;color:var(--mut)}.report li{margin:2px 0}
+.pch{width:100%;display:block;overflow:visible}
+.awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0 0}
+.awards div{background:rgba(255,255,255,.06);border-radius:10px;padding:12px 14px}.awards span{display:block;font-size:13px;color:#c3c5ca}.awards b{font-size:18px}
+.h2h{display:flex;gap:24px;flex-wrap:wrap;margin:6px 0}.h2h b{font-size:22px}
 </style>
 </head>
 <body>
@@ -300,6 +307,9 @@ function newGame(){
  for(let i=0;i<40;i++){const tier=i<4?rnd(91,96):i<10?rnd(85,91):i<24?rnd(78,86):rnd(68,79);const age=ri(19,36);
   pool.push(mkDriver({age,pace:tier+rnd(-2,2),race:clamp(tier+rnd(-8,4)+(age>27?3:0),50,99),cons:clamp(tier+rnd(-8,4),50,99),pot:clamp(tier+(age<24?rnd(2,10):0),50,99)}))}
  pool.sort((a,b)=>ovr(b)-ovr(a));
+ // the league predates the save: give veterans and teams a back story so 'first win' means something
+ pool.forEach((d,i)=>{const yrs=Math.max(0,d.age-21-ri(0,2));d.cs=yrs*ri(15,21);const r=i<4?rnd(2,4.5):i<10?rnd(.4,1.6):i<24?rnd(0,.35):0;d.cw=Math.round(yrs*r*(R()<.2&&i>=10?0:1));d.cp=Math.round(d.cw*rnd(2,3)+yrs*(i<24?rnd(.3,1.5):0));d.ct=i<4&&yrs>4?ri(0,Math.min(4,Math.floor(yrs/3))):0});
+ S.teams.forEach((t,i)=>{t.tw=Math.round((2027-t.since)*[9,8,3,3,2,2,1,1,.6,.5,.2,.1,0,0,0][i]*rnd(.6,1.4));t.tt=i<2?ri(2,6):i<6&&R()<.5?ri(1,2):0});
  const ts=[...S.teams].sort((a,b)=>b.car-a.car);
  for(const d of pool){const open=ts.filter(t=>seats(t)<2);if(!open.length)break;const t=R()<.6?open[0]:pick(open.slice(0,5));sign(d,t,2027+ri(0,2),true)}
  for(let i=0;i<13;i++)mkJunior('V');for(let i=0;i<13;i++)mkJunior('A');
@@ -434,9 +444,29 @@ function simRace(e,sprint){
 }
 const fmtLap=s=>`${Math.floor(s/60)}:${(s%60).toFixed(3).padStart(6,'0')}`;
 const fmtRace=s=>`${Math.floor(s/3600)}:${String(Math.floor(s%3600/60)).padStart(2,'0')}:${(s%60).toFixed(3).padStart(6,'0')}`;
-function commit(e,sim){e[sim.kind]=sim.res;e.step++;(e.lc??={})[sim.kind]=sim.lc;
+function report(e,sim,lead0){const tr=TRACKS[e.t],res=sim.res,w=res[0];if(!w||w.st!=='fin')return null;const wd=D(w.id),wt=T(w.tm),sp=sim.kind==='s',st=stand(),me=st.dr.find(x=>x.id===w.id),out=[];
+ const nm=d=>!d?'?':esc(S.drivers.some(o=>o!==d&&o.st==='race'&&o.last===d.last)?dname(d):d.last);
+ const maiden=!sp&&wd&&wd.cw+(me?.w||0)===1,tmaiden=!sp&&wt&&wt.tw+(st.tm.find(x=>x.id===wt.id)?.w||0)===1;
+ let hl=`${esc(dname(wd))} wins ${sp?'the sprint':'at '+esc(tr.name)}${w.grid===1?' from pole':w.grid>=6?` from P${w.grid} on the grid`:''}${e.wet?' in the wet':''}`;
+ if(maiden)hl=`${esc(dname(wd))} takes a first career win${w.grid>=6?` from P${w.grid}`:''} at ${esc(tr.name)}`;
+ const p2=res[1];if(p2&&p2.st==='fin'&&/^\+\d/.test(p2.gap)&&parseFloat(p2.gap.slice(1))<1)hl+=`, ${parseFloat(p2.gap.slice(1)).toFixed(3)}s ahead of ${nm(D(p2.id))}`;
+ out.push(hl);
+ if(tmaiden)out.push(`The first win in ${esc(wt.name)} history.`);
+ const pod=res.slice(0,3).filter(x=>x.st==='fin');if(pod.length===3)out.push(`Podium: ${pod.map(x=>`${nm(D(x.id))} (${esc(T(x.tm)?.name||'')})`).join(', ')}.`);
+ const cl=res.filter(x=>x.st==='fin').sort((a,b)=>(b.grid-b.pos)-(a.grid-a.pos))[0];if(cl&&cl.grid-cl.pos>=6)out.push(`Drive of the day: ${nm(D(cl.id))}, P${cl.grid} to P${cl.pos}.`);
+ const t1=sim.ev.find(v=>v.k==='t1');if(t1){const ns=t1.txt.replace('Turn 1 chaos: ','').replace(' tangle','').split(', ').map(c=>nm(D(sim.cars.find(x=>x.code===c)?.id)));out.push(`Turn 1 pile-up: ${ns.slice(0,-1).join(', ')} and ${ns[ns.length-1]}.`)}
+ const big=res.filter(x=>x.st==='dnf'&&x.grid<=4);for(const x of big.slice(0,2))out.push(`${x.grid===1?'Pole sitter ':''}${nm(D(x.id))} retires from P${x.grid} on the grid (${esc(x.gap.replace('DNF, ',''))}).`);
+ const nsc=sim.ev.filter(v=>v.k==='sc'&&/deployed/.test(v.txt)).length;if(nsc)out.push(`${nsc} safety car${nsc>1?'s':''}, ${(n=>`${n} retirement${n===1?'':'s'}`)(res.filter(x=>x.st==='dnf').length)}.`);
+ const gam=sim.ev.find(v=>/gamble pays/.test(v.txt));if(gam)out.push(gam.txt+'.');
+ if(!sp&&tr.thirsty){const a=active().sort((x,y)=>y.car-x.car),bot=new Set(a.slice(Math.ceil(a.length/2)).filter(t=>t.fuel==='H').map(t=>t.id)),hv=res.find(x=>x.st==='fin'&&x.pts&&bot.has(x.tm));
+  if(hv)out.push(`Heavy-car gamble: ${nm(D(hv.id))} brings ${esc(T(hv.tm).name)} home P${hv.pos} on a track the light cars had to nurse.`)}
+ const ld=st.dr[0],l2=st.dr[1];if(ld&&!sp){if(lead0&&ld.id!==lead0)out.push(`${esc(dname(D(ld.id)))} takes the championship lead${l2?` by ${ld.pts-l2.pts} point${ld.pts-l2.pts===1?'':'s'}`:''}.`);
+  else if(l2)out.push(`${nm(D(ld.id))} leads the championship by ${ld.pts-l2.pts} from ${nm(D(l2.id))}.`)}
+ return out}
+function commit(e,sim){const lead0=sim.kind!=='q'?stand().dr[0]?.id:null;e[sim.kind]=sim.res;e.step++;(e.lc??={})[sim.kind]=sim.lc;
  if(sim.kind==='r')for(const x of sim.res)if(x.st==='dnf'&&/crash/.test(x.gap)&&R()<.12)injure(D(x.id),T(x.tm));
- if(sim.kind==='r'){const w=sim.res[0];if(w){(S.tw[e.t]??=[]).unshift({y:S.year,id:w.id,tm:w.tm})}}}
+ if(sim.kind==='r'){const w=sim.res[0];if(w){(S.tw[e.t]??=[]).unshift({y:S.year,id:w.id,tm:w.tm})}}
+ if(sim.kind!=='q'){const r=report(e,sim,lead0);if(r)(e.rep??={})[sim.kind]=r}}
 function simStep(){const e=cur(),k=steps(e)[e.step];if(k==='q')simQuali(e);else commit(e,simRace(e,k==='s'))}
 function simWeekend(){const e=cur();while(e.step<steps(e).length)simStep()}
 const INNO="double diffuser,blown floor,flexing front wing,tuned mass damper,stalling rear wing,ride height trick,exhaust-blown diffuser,porpoising fix,radical sidepod concept,dual-axis steering,underfloor vortex trick,brake-heat recovery,interlinked suspension,slotted floor edge".split(',');
@@ -483,6 +513,20 @@ function nextRound(){if(S.round<S.cal.length-1){develop();S.round++;S.ui.sess=nu
 function simSeason(){S.pending=null;A=null;while(S.phase==='wk'){simWeekend();nextRound()}}
 
 /* ---------- standings ---------- */
+function h2h(id){const m={};
+ for(const e of S.cal){if(!e.q)continue;const me=e.q.findIndex(x=>x.id===id);if(me<0)continue;const tm=e.q[me].tm;
+  e.q.forEach((x,i)=>{if(x.tm!==tm||x.id===id)return;const o=m[x.id]??={id:x.id,q:[0,0],r:[0,0]};o.q[i>me?0:1]++;
+   const a=(e.r||[]).find(r=>r.id===id),b=(e.r||[]).find(r=>r.id===x.id);if(a&&b&&a.st==='fin'&&b.st==='fin')o.r[a.pos<b.pos?0:1]++})}
+ return Object.values(m).sort((a,b)=>b.q[0]+b.q[1]-a.q[0]-a.q[1])[0]||null}
+function cumPts(){const d={},t={};let n=0;
+ for(const e of S.cal){if(!e.r)break;n++;for(const k of['s','r'])for(const x of e[k]||[]){(d[x.id]??=[])[n]=(d[x.id][n]||0)+x.pts;(t[x.tm]??=[])[n]=(t[x.tm][n]||0)+x.pts}}
+ const fill=o=>{for(const k in o){const a=o[k];let c=0;for(let i=0;i<=n;i++){c+=a[i]||0;a[i]=c}}return o};return{n,d:fill(d),t:fill(t)}}
+function pchart(series,n,label){if(n<2||!series.length)return '';const W=640,H=230,l=34,r=64,tp=10,b=22,max=Math.max(1,...series.map(x=>x.v[n])),X=i=>l+i*(W-l-r)/n,Y=v=>tp+(1-v/max)*(H-tp-b);
+ let o='';const step=max>300?100:max>120?50:25;for(let v=0;v<=max;v+=step)o+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".1"/><text x="${l-6}" y="${Y(v)+4}" font-size="11" text-anchor="end" fill="currentColor" opacity=".6">${v}</text>`;
+ o+=`<text x="${l}" y="${H-4}" font-size="11" fill="currentColor" opacity=".6">Round 1</text><text x="${W-r}" y="${H-4}" font-size="11" text-anchor="end" fill="currentColor" opacity=".6">Round ${n}</text>`;
+ const ys=[];for(const x of [...series].reverse()){o+=`<polyline points="${x.v.slice(0,n+1).map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${x.c}" stroke-width="${x.f?3:2}" stroke-linejoin="round"><title>${esc(x.name)}: ${x.v[n]} pts</title></polyline>`}
+ for(const x of series){let y=Y(x.v[n])+4;for(const p of ys)if(Math.abs(p-y)<12)y=p+12;ys.push(y);o+=`<text x="${W-r+6}" y="${y}" font-size="11" font-weight="700" fill="currentColor">${esc(x.lab)} ${x.v[n]}</text>`}
+ return `<svg class="pch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${o}</svg>`}
 function stand(){
  const d={},t={};const gd=id=>d[id]??={id,pts:0,w:0,pod:0,pole:0,dnq:0,dnf:0,best:99,tm:null},gt=id=>t[id]??={id,pts:0,w:0,pod:0,dnq:0,best:99};
  for(const x of entries()){gd(x.id).tm=x.tm;gt(x.tm)}
@@ -496,11 +540,23 @@ function stand(){
 }
 
 /* ---------- season end and off-season ---------- */
+function awards(st){const n=st.dr.length,aw={};
+ // driver of the year: beating your team-mate matters as much as the points table
+ let best=null,bs=-1;st.dr.forEach((x,i)=>{const d=D(x.id);if(!d)return;const h=h2h(x.id);if(!h)return;const q=h.q[0]+h.q[1],r=h.r[0]+h.r[1];if(q<S.cal.length/2)return;
+  const mate=st.dr.find(y=>y.id===h.id),share=(x.pts+1)/(x.pts+(mate?.pts||0)+2);
+  const sc=.35*share+.25*(r?h.r[0]/r:.5)+.15*h.q[0]/q+.25*(1-i/n);if(sc>bs){bs=sc;best=x}});
+ if(best)aw.doty={id:best.id,tm:best.tm};
+ const rk=st.dr.find(x=>{const d=D(x.id);return d&&!d.cs&&!d.hist.some(h=>h.k==='f')});if(rk)aw.roty={id:rk.id,tm:rk.tm,pos:st.dr.indexOf(rk)+1};
+ // overachievers: finishing position against where the car started the year
+ const tm=st.tm.filter(x=>T(x.id)?.act),byCar=[...tm].sort((a,b)=>(T(b.id).c0??T(b.id).car)-(T(a.id).c0??T(a.id).car));
+ let ov=null,od=1;tm.forEach((x,i)=>{const g=byCar.indexOf(x)-i;if(g>od){od=g;ov={tm:x.id,from:byCar.indexOf(x)+1,to:i+1}}});if(ov)aw.over=ov;
+ for(const [k,l] of [['doty','Driver of the Year'],['roty','Rookie of the Year']])if(aw[k]){const d=D(aw[k].id);if(d)(d.awd??=[]).push(`${S.year} ${l}`)}
+ return aw}
 function endSeason(){
- const st=stand(),dc=D(st.dr[0]?.id),cc=T(st.tm[0]?.id);
+ const st=stand(),dc=D(st.dr[0]?.id),cc=T(st.tm[0]?.id),aw=awards(st);
  let dnq=0;for(const e of S.cal)if(e.q)dnq+=e.q.filter(x=>x.dnq).length;
  S.hist.unshift({y:S.year,dc:dname(dc),dct:dc?T(st.dr[0].tm)?.name:'',dcc:T(st.dr[0].tm)?.color,dp:st.dr[0]?.pts||0,cc:cc?.name,ccc:cc?.color,cp:st.tm[0]?.pts||0,
-  ru:dname(D(st.dr[1]?.id)),gap:(st.dr[0]?.pts||0)-(st.dr[1]?.pts||0),ent:entries().length,dnq,winners:new Set(S.cal.map(e=>e.r?.[0]?.id).filter(Boolean)).size});
+  ru:dname(D(st.dr[1]?.id)),gap:(st.dr[0]?.pts||0)-(st.dr[1]?.pts||0),ent:entries().length,dnq,winners:new Set(S.cal.map(e=>e.r?.[0]?.id).filter(Boolean)).size,aw});
  if(dc)dc.ct++;if(cc)cc.tt++;
  for(const x of st.dr){const d=D(x.id);if(d){d.cw+=x.w;d.cp+=x.pod}}
  for(const e of S.cal)if(e.r)for(const x of e.r){const d=D(x.id);if(d)d.cs++}
@@ -716,6 +772,8 @@ function vProf(){const [k,v]=S.ui.prof.split(':'),id=+v,x=`<button class="btn x"
   return `${x}<p class="sub">${flag(d.nat)}${NAT[d.nat]?.[0]||''} · ${d.age} years old · ${esc(d.code)}</p><h2 style="margin:4px 0 6px;font-size:32px">${esc(dname(d))}</h2><p style="margin:0">${status}</p>
    ${ac?`<p style="margin:4px 0 0">Member of the ${tLabel(ac)} junior academy${t&&t!==ac?', placed here for experience':''}</p>`:gr?`<p class="sub" style="margin:4px 0 0">Graduate of the ${esc(gr.name)} academy</p>`:''}
    <div class="kpis"><div><span>Rating</span>${stars(dStars(d))}</div><div><span>Titles</span><b>${d.ct}</b></div><div><span>Wins</span><b>${d.cw+(me?.w||0)}</b></div><div><span>Podiums</span><b>${d.cp+(me?.pod||0)}</b></div><div><span>Starts</span><b>${d.cs}</b></div>${me&&d.st!=='jr'?`<div><span>${S.year} standing</span><b>P${rank}, ${me.pts} pts</b></div>`:''}</div>
+   ${d.awd?.length?`<p style="margin:0 0 8px">${d.awd.slice(-4).reverse().map(a=>`<span class="tag">${esc(a)}</span>`).join(' ')}</p>`:''}
+   ${(()=>{const h=h2h(d.id);if(!h)return '';const m=D(h.id);return `<h3>${S.year} vs team-mate ${m?esc(dname(m)):''}</h3><div class="h2h"><div><span class="sub">Qualifying</span><br><b>${h.q[0]} – ${h.q[1]}</b></div><div><span class="sub">Races (both finished)</span><br><b>${h.r[0]} – ${h.r[1]}</b></div></div>`})()}
    ${bar('Pace',d.pace)}${bar('Racecraft',d.race)}${bar('Consistency',d.cons)}${d.age<26?bar('Potential',d.pot):''}
    ${prog.length>1?`<h3>Rating progression</h3>${spark(prog)}`:''}
    ${d.st==='race'||d.st==='inj'||d.sub?`<h3>${S.year} race by race</h3><div class="form">${formChips(d.id)||'<span>No races yet</span>'}</div>`:''}
@@ -772,7 +830,7 @@ function vWeek(){
   <h3 style="margin-top:16px">Past winners here</h3>${tw.length?tw.slice(0,5).map(w=>`<div>${w.y} · ${sw(T(w.tm)?.color||'#888')}${dLabel(D(w.id))}</div>`).join(''):'<div style="color:#c3c5ca">First visit this era</div>'}</div>`;
  const side=S.pending?`<ol class="tower" id="side"><li class="hd">Lights out</li></ol>`:facts;
  const done=st.filter((k,i)=>i<e.step);const sess=S.pending?null:(S.ui.sess&&done.includes(S.ui.sess)?S.ui.sess:done[done.length-1]);
- const res=sess?`<div class="row" style="justify-content:space-between;margin-top:26px"><h2 style="margin:0">${S.year} ${esc(tr.name)} ${SNAME[sess].toLowerCase()==='grand prix'?'Grand Prix':SNAME[sess].toLowerCase()}</h2><div class="seg" role="group" aria-label="Session">${done.map(k=>`<button class="btn ${k===sess?'on':''}" data-a="sess" data-v="${k}">${SNAME[k]}</button>`).join('')}</div></div>${sess==='q'&&e.q.some(x=>x.dnq)?`<p class="sub">${e.q.filter(x=>x.dnq).length} cars failed to make the ${G}-car grid.</p>`:''}${rTable(e[sess],sess)}`:'';
+ const res=sess?`<div class="row" style="justify-content:space-between;margin-top:26px"><h2 style="margin:0">${S.year} ${esc(tr.name)} ${SNAME[sess].toLowerCase()==='grand prix'?'Grand Prix':SNAME[sess].toLowerCase()}</h2><div class="seg" role="group" aria-label="Session">${done.map(k=>`<button class="btn ${k===sess?'on':''}" data-a="sess" data-v="${k}">${SNAME[k]}</button>`).join('')}</div></div>${sess==='q'&&e.q.some(x=>x.dnq)?`<p class="sub">${e.q.filter(x=>x.dnq).length} cars failed to make the ${G}-car grid.</p>`:''}${sess!=='q'&&e.rep?.[sess]?`<div class="report"><p class="hl">${e.rep[sess][0]}</p><ul>${e.rep[sess].slice(1).map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}${rTable(e[sess],sess)}`:'';
  const lcv=sess&&sess!=='q'&&e.lc?.[sess]?`<h2>Lap chart</h2><p class="sub">Position at the end of every lap. Bold lines are the points finishers${S.fav?' and your team':''}; hover a line to pick it out.${e.lc[sess].wl.includes('1')?' Blue bands are rain.':''}${e.lc[sess].sc.length?' Yellow bands are safety car laps.':''}</p><div class="lcw" id="lcw" data-k="${sess}"><svg id="lc"></svg></div>`:'';
  const pn=e.step===0&&!S.pending&&S.rn?.length?`<h2>Paddock news since the last round</h2><ul class="news">${S.rn.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
  return `<div class="wkh"><div><h1>${esc(tr.name)}</h1><p class="sub">Round ${S.round+1} of ${S.cal.length} · ${esc(tr.place)} · ${e.sp?'Sprint weekend':'Standard weekend'}</p></div><div class="chips">${chips}${ent>G?`<span class="chip warn">${ent} entries for ${G} grid slots</span>`:''}</div></div>
@@ -801,6 +859,7 @@ function vSeasonEnd(){
  const h=S.hist[0],st=stand();
  return `<section class="hero"><p class="sub">${h.y} season complete</p><h1>${esc(h.dc)} is champion</h1><p class="sub">${sw(h.dcc)}${esc(h.dct)} · ${h.dp} points, ${h.gap} clear of ${esc(h.ru)}</p>
  <div class="stats"><div><span>Constructors' title</span><b class="big" style="font-size:28px">${esc(h.cc)}</b></div><div><span>Different race winners</span><b class="big">${h.winners}</b></div><div><span>Failed qualifications</span><b class="big">${h.dnq}</b></div></div>
+ ${h.aw?`<div class="awards">${h.aw.doty?`<div><span>Driver of the Year</span><b>${esc(dname(D(h.aw.doty.id)))}</b><span>${esc(T(h.aw.doty.tm)?.name||'')}, P${st.dr.findIndex(x=>x.id===h.aw.doty.id)+1} in the standings</span></div>`:''}${h.aw.roty?`<div><span>Rookie of the Year</span><b>${esc(dname(D(h.aw.roty.id)))}</b><span>${esc(T(h.aw.roty.tm)?.name||'')}, P${h.aw.roty.pos}</span></div>`:''}${h.aw.over?`<div><span>Overachievers</span><b>${esc(T(h.aw.over.tm)?.name||'')}</b><span>Car ranked P${h.aw.over.from}, finished P${h.aw.over.to}</span></div>`:''}</div>`:''}
  <div class="row" style="margin-top:22px"><button class="btn p" data-a="newss">Start the ${h.y+1} off-season</button></div></section>
  <div class="cols"><div><h2>Drivers, top ten</h2>${dTable(st.dr.slice(0,10))}</div><div><h2>Constructors</h2>${cTable(st.tm)}</div></div>`;
 }
@@ -816,7 +875,9 @@ function dTable(rows){return `<div class="scroll"><table><thead><tr><th class="n
 function cTable(rows){const max=Math.max(1,...rows.map(r=>r.pts));return `<div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Team</th><th class="n">Pts</th><th></th><th class="n">Wins</th><th class="n">DNQ</th></tr></thead><tbody>${rows.map((x,i)=>{const t=T(x.id);
  return `<tr${x.id===S.fav?' class="fav"':''}><td class="n">${i+1}</td><td>${tLabel(t)}${t.act?'':'<span class="tag g">Withdrawn</span>'}</td><td class="n"><b>${x.pts}</b></td><td><span class="bar2"><b style="width:${x.pts/max*100}%;background:${t.color}"></b></span></td><td class="n">${x.w}</td><td class="n">${x.dnq||''}</td></tr>`}).join('')}</tbody></table></div>`}
 function vStand(){const st=stand(),done=S.cal.filter(e=>e.r).length;
- return `<h1>${S.year} standings</h1><p class="sub">After ${done} of ${S.cal.length} rounds.${S.fav?' Your followed team is highlighted.':''}</p><div class="cols"><div><h2>Drivers</h2>${dTable(st.dr)}</div><div><h2>Constructors</h2>${cTable(st.tm)}</div></div>`}
+ const cp=cumPts(),dS=st.dr.slice(0,6).map(x=>{const d=D(x.id),t=T(x.tm);return{name:dname(d),lab:d?.code||'',c:t?.color||'#888',v:cp.d[x.id]||[],f:x.tm===S.fav}}),tS=st.tm.slice(0,6).map(x=>{const t=T(x.id);return{name:t.name,lab:t.name.split(' ')[0].slice(0,8),c:t.color,v:cp.t[x.id]||[],f:x.id===S.fav}});
+ const ch=cp.n>=2?`<div class="cols"><div><h2>Title fight</h2>${pchart(dS,cp.n,'Drivers championship points by round')}</div><div><h2>Constructors' race</h2>${pchart(tS,cp.n,'Constructors championship points by round')}</div></div>`:'';
+ return `<h1>${S.year} standings</h1><p class="sub">After ${done} of ${S.cal.length} rounds.${S.fav?' Your followed team is highlighted.':''}</p>${ch}<div class="cols"><div><h2>Drivers</h2>${dTable(st.dr)}</div><div><h2>Constructors</h2>${cTable(st.tm)}</div></div>`}
 const dev=t=>{const d=t.car-(t.c0??t.car);return `${Math.abs(d)<.05?'':d>0?'+':'-'}${Math.abs(d*sPerPt).toFixed(2)}s${t.nx?'<span class="tag g">On next year</span>':''}`};
 function techRace(){const l=(S.inno||[]).filter(v=>v.y===S.year);
  return `<h2>The technical race</h2><p class="sub">Breakthroughs found this season. Rivals copy them over the following rounds, usually getting 45 to 85% of the gain, so an early lead fades unless the team finds the next one.</p>
@@ -848,7 +909,7 @@ function vCal(){
 function vHist(){
  const champs=S.drivers.filter(d=>d.ct||d.cw).sort((a,b)=>b.ct-a.ct||b.cw-a.cw).slice(0,15);
  const tl=S.news.filter(x=>x.k==='j'||x.k==='x');
- return `<h1>League history</h1>${S.hist.length?`<div class="scroll"><table><thead><tr><th class="n">Season</th><th>Drivers' champion</th><th class="n">Pts</th><th>Constructors' champion</th><th class="n">Cars entered</th><th class="n">DNQs</th><th class="n">Winners</th></tr></thead><tbody>${S.hist.map(h=>`<tr><td class="n">${h.y}</td><td>${sw(h.dcc)}${esc(h.dc)} <span class="sub">${esc(h.dct)}</span></td><td class="n">${h.dp}</td><td>${sw(h.ccc)}${esc(h.cc)}</td><td class="n">${h.ent}</td><td class="n">${h.dnq}</td><td class="n">${h.winners}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">No seasons finished yet. Use "Sim to season end" on the race weekend tab to fast-forward.</p>'}
+ return `<h1>League history</h1>${S.hist.length?`<div class="scroll"><table><thead><tr><th class="n">Season</th><th>Drivers' champion</th><th class="n">Pts</th><th>Constructors' champion</th><th class="n">Cars entered</th><th class="n">DNQs</th><th class="n">Winners</th><th>Driver of the Year</th></tr></thead><tbody>${S.hist.map(h=>`<tr><td class="n">${h.y}</td><td>${sw(h.dcc)}${esc(h.dc)} <span class="sub">${esc(h.dct)}</span></td><td class="n">${h.dp}</td><td>${sw(h.ccc)}${esc(h.cc)}</td><td class="n">${h.ent}</td><td class="n">${h.dnq}</td><td class="n">${h.winners}</td><td>${h.aw?.doty?esc(dname(D(h.aw.doty.id))):''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">No seasons finished yet. Use "Sim to season end" on the race weekend tab to fast-forward.</p>'}
  ${champs.length?`<h2>All-time greats</h2><div class="scroll"><table><thead><tr><th>Driver</th><th class="n">Titles</th><th class="n">Wins</th><th class="n">Podiums</th><th class="n">Starts</th><th>Status</th></tr></thead><tbody>${champs.map(d=>`<tr><td>${dLabel(d)}</td><td class="n">${d.ct||''}</td><td class="n">${d.cw}</td><td class="n">${d.cp}</td><td class="n">${d.cs}</td><td>${d.st==='ret'?'Retired':d.st==='race'?tLabel(T(d.tm)):'Free agent'}</td></tr>`).join('')}</tbody></table></div>`:''}
  ${tl.length?`<h2>Teams in and out</h2><ul class="news">${tl.map(x=>`<li><b>${x.y}</b>${esc(x.t)}</li>`).join('')}</ul>`:''}
  <h2>Start over</h2><p class="sub">Wipes this league and generates a new set of teams and drivers.</p><div class="row" style="margin-top:10px">${S.ui.confirm?`<button class="btn p" data-a="reset">Yes, start a new league</button><button class="btn" data-a="noreset">Keep this league</button>`:`<button class="btn" data-a="askreset">New league</button>`}</div>`}
