@@ -26,8 +26,8 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - Circuits in six styles (flowing, technical, high-speed, street, hairpin, mixed) with generated hairpins, chicanes and esses. Every corner is numbered and typed, some are named, and each has a braking zone. Crashes and overtakes happen at specific corners, weighted by type and braking, and are logged per corner: red crash glows on the map, danger zones in circuit facts, and a circuit guide on the calendar tab.
 - Stewards: overtaking contact (punctures, broken wings, crashes) judged as racing incident or blame with 5/10s penalties, track-limits strikes, unsafe releases, engine grid penalties and rare post-race disqualifications. Penalties are applied at the flag.
 - Feuds: repeated clashes and ignored team orders build heat between two drivers; hot pairs race harder, collide more and fill the headlines. A Paddock section under Standings shows feuds, the stewards' room and the season's headlines.
-
-Saves live in the browser's localStorage.
 - Contracts: most expiring deals are renewed; drivers move when too good for their team, after a falling-out, with age, or when a loan ends. Typically 4 to 8 drivers change teams each winter.
 - Rumour mill (Driver market tab): rumours between rounds built from real market pressures, about a third come true, each marked as came true or wide of the mark.
 - Press conferences after each race: 11 question types picked from each driver's situation, answered in the driver's tone, with consequences for mood and rumours.
+
+Saves live in the browser's localStorage.
