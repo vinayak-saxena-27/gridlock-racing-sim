@@ -5,7 +5,7 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - More entries than grid slots: knockout qualifying sends the slowest cars home.
 - Top-down 2D race playback on 22 procedurally drawn fictional circuits, with safety cars, pit stops and retirements.
 - Sprint weekends, driver and constructor standings, a driver market, and teams that enter, withdraw or get rebranded.
-- 22-round seasons drawn from 28 circuits (12 core, the rest rotate), six of them sprint weekends.
+- 22-round seasons drawn from 32 circuits (12 core, the rest rotate), six of them sprint weekends.
 - Tracks from 3.3 to 7 km in four styles (flowing, technical, high-speed, street), races of 240 to 320 km.
 - Fuel concepts chosen each season: light cars are quickest and best over a season, but six long, fast tracks are too thirsty for them. Top teams mostly run light, the midfield splits, and backmarkers usually go heavy to steal points on the thirsty tracks.
 - Lap-one turn-one pileups, driver and team flags.
@@ -23,5 +23,6 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - Driver personalities: aggression (more passes, more crashes), team play (obeying team orders) and media style (post-race quotes). Moving over, refusing orders, losing to a team-mate and breakdowns wear down a driver's relationship with the team, which can end a contract early or make the driver easier to poach.
 - Media: about 3 post-race quotes per race from 17 situations, in three tones, without repeats; press headlines; a popularity rating that brings sponsor money and sways smaller teams' signings; a Fan Favourite award. Personalities shift with age.
 - Varied points: most rounds pay the top ten; deep-points rounds pay to P12, bonus rounds add pole and fastest-lap points, and crown events pay 30 for the win, down to P14, plus both bonuses. Drivers stop late for softs to chase the fastest-lap point.
+- Circuits in six styles (flowing, technical, high-speed, street, hairpin, mixed) with generated hairpins, chicanes and esses. Every corner is numbered and typed, some are named, and each has a braking zone. Crashes and overtakes happen at specific corners, weighted by type and braking, and are logged per corner: red crash glows on the map, danger zones in circuit facts, and a circuit guide on the calendar tab.
 
 Saves live in the browser's localStorage.
