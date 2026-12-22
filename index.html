@@ -442,7 +442,7 @@ function newGame(){
  for(const t of S.teams){t.nat=t.nat||natPick();chooseFuel(t,S.cal)}
 }
 const seats=t=>S.drivers.filter(d=>d.tm===t.id&&d.st==='race').length;
-function sign(d,t,until,quiet){const was=d.tm;if(was!==t.id)d.mood=60;d.tm=t.id;d.st='race';d.until=until;d.faY=0;if(d.acad===t.id){d.grad=t.id;d.acad=null}
+function sign(d,t,until,quiet){const was=d.tm;if(was!==t.id){d.mood=60;d.mvY=S.year+1}d.sgY=S.year+1;d.tm=t.id;d.st='race';d.until=until;d.faY=0;if(d.acad===t.id){d.grad=t.id;d.acad=null}
  if(!quiet&&S.offN&&d.acad&&d.acad!==t.id&&was!==t.id)S.offN.push(['t',`${dname(d)} joins ${t.name} on loan from the ${T(d.acad)?.name} academy (until ${until})`]);
  else if(!quiet&&S.offN){if(was===t.id)S.offN.push(['t',`${dname(d)} re-signs with ${t.name} until ${until}`]);else S.offN.push(['t',`${dname(d)} joins ${t.name}${d.prev?'':' as a rookie'}${d.pay?`, bringing ${d.pay}M of sponsorship`:''} (until ${until})`])}d.prev=t.id}
 function release(d){d.tm=null;d.st='fa'}
@@ -914,7 +914,8 @@ function feud(e,sim){const RV=S.riv??={};for(const k in RV){RV[k].h*=.975;if(RV[
    (top teams eyeing a better driver than their weakest, drivers out of contract, unhappy drivers, academy recalls),
    so many come true; some are pure gossip. A rumour also nudges events: a linked driver's mood dips, and
    teams that were linked are a bit more likely to follow through. */
-const attT=t=>t.car*.7+t.pres*.3;
+// In the off-season nobody knows next year's car for sure: drivers and teams judge on half this season's evidence, half the new car
+const attT=t=>(t.kS!=null?(t.car+t.kS)/2:t.car)*.7+t.pres*.3;
 function rumours(N,r){const y=S.year,RM=S.rum??=[],mine=RM.filter(x=>x.y===y);if(r<4||mine.length>=10||R()>.38)return;
  const has=(d,t)=>mine.some(x=>x.d===d&&(t==null||x.t===t)),top=active().sort((a,b)=>attT(b)-attT(a)),c=[];
  for(const t of top.slice(0,6)){const ds=S.drivers.filter(d=>d.tm===t.id&&d.st==='race').sort((a,b)=>ovr(a)-ovr(b));if(ds.length<2)continue;const w=ds[0];
@@ -949,7 +950,9 @@ function renewOdds(d){const t=T(d.tm);if(!t||!t.act||d.sub)return 0;const m=S.dr
  if(d.acad&&d.acad!==t.id)p-=.35;
  if(d.pay&&t.bud<100)p+=.15; // the sponsorship keeps the seat warm
  if(rt>top.length/2&&d.age>=27&&ovr(d)<75&&S.drivers.some(o=>o.st==='jr'&&o.ser==='A'&&o.pot>ovr(d)+4&&jrStand('A').indexOf(o)<8))p-=.4; // a back-of-grid team would rather blood a promising graduate than keep a journeyman
- return clamp(p,.05,.95)}
+ // a race winner is the team's asset: they stay unless the relationship has broken down, age catches up, or they are on loan
+ if(d.wY>0&&(d.mood??60)>=40&&d.age<35&&!(d.acad&&d.acad!==t.id))p=Math.max(p,d.wY>=3||d.posY<=3?.97:.92);
+ return clamp(p,.05,d.wY>0?.97:.95)}
 const rumLast=(d,t)=>(S.rum||[]).some(x=>x.y===S.year&&x.st==='open'&&x.d===d&&x.t===t);
 const rumFor=(d,t,k)=>(S.rum||[]).some(x=>x.y===S.year&&x.st==='open'&&x.d===d&&(t==null||x.t===t)&&(!k||x.k===k));
 function settleRumours(N){for(const x of S.rum||[]){if(x.y!==S.year||x.st!=='open')continue;const d=D(x.d),w=D(x.w);let ok=false;
@@ -1230,17 +1233,23 @@ function newSeason(){
  // academy ties end: after two full seasons or at 23, a loaned driver is simply that team's driver (or a free agent)
  for(const d of S.drivers)if(d.acad&&d.st!=='jr'&&d.st!=='ret'&&(d.age>=23||d.hist.filter(h=>h.k==='f').length>=2)){const a=T(d.acad);d.grad=d.acad;d.acad=null;
   if(d.st==='race'&&d.tm!==a?.id)N('a',`${dname(d)} leaves the ${a?.name||'team'} academy programme and becomes a full ${T(d.tm)?.name} driver`)}
- for(const d of S.drivers)if(d.st==='race'&&!d.sub&&d.until<y&&R()<renewOdds(d))sign(d,T(d.tm),y+ri(0,2));
+ {const wm={};st.dr.forEach((x,i)=>wm[x.id]=[x.w,i+1]);for(const d of S.drivers){const v=wm[d.id];d.wY=v?v[0]:0;d.posY=v?v[1]:99}
+  // what this season showed, on the same scale as next year's cars
+  const ol=order.filter(t=>t.act&&olds.has(t)),m=ol.reduce((a,t)=>a+olds.get(t),0)/(ol.length||1),sd=Math.sqrt(ol.reduce((a,t)=>a+(olds.get(t)-m)**2,0)/(ol.length||1))||1;
+  for(const t of ol)t.kS=72+(olds.get(t)-m)/sd*9.5}
+ for(const d of S.drivers)if(d.st==='race'&&!d.sub&&d.until<y&&R()<renewOdds(d))sign(d,T(d.tm),y+(d.wY>0?ri(1,3):ri(0,2)));
  for(const d of S.drivers)if(d.st==='race'&&d.until<y)release(d);
  // a relationship that has broken down ends early, contract or not
  for(const d of S.drivers)if(d.st==='race'&&(d.mood??60)<30&&R()<.45){const t=T(d.tm);release(d);N('t',`${dname(d)} and ${t?.name} part ways a year early after a season of friction`)}
  // top teams poach
- const att=t=>t.car*.7+t.pres*.3;
+ const att=attT;
  const byAtt=active().sort((a,b)=>att(b)-att(a));
  for(const t of byAtt.slice(0,6)){
   const mine=S.drivers.filter(d=>d.tm===t.id&&d.st==='race').sort((a,b)=>ovr(a)-ovr(b));if(mine.length<2)continue;
-  const w=mine[0],cand=S.drivers.filter(d=>d.st==='race'&&d.tm!==t.id&&att(T(d.tm))<att(t)&&ovr(d)>ovr(w)+6).sort((a,b)=>(ovr(b)+(rumLast(b.id,t.id)?3:0))-(ovr(a)+(rumLast(a.id,t.id)?3:0)))[0];
-  if(cand&&R()<.4+((cand.mood??60)<40?.3:0)+(rumLast(cand.id,t.id)?.2:0)){const from=T(cand.tm);release(w);N('t',`${t.name} buy ${dname(cand)} out of a ${from.name} contract; ${dname(w)} is released`);sign(cand,t,y+ri(1,3),true);cand.prev=t.id}
+  // only drivers who would actually want to come: the team must be clearly stronger, and nobody who has just signed or just moved
+  const w=mine[0],cand=S.drivers.filter(d=>d.st==='race'&&!d.sub&&d.tm!==t.id&&att(T(d.tm))+4<att(t)&&ovr(d)>ovr(w)+6&&d.sgY!==y).sort((a,b)=>(ovr(b)+(rumLast(b.id,t.id)?3:0))-(ovr(a)+(rumLast(a.id,t.id)?3:0)))[0];
+  const will=!cand?0:(cand.mvY>=y-2?.35:1)*(cand.wY>0&&(cand.mood??60)>65?.35:1)*(cand.posY===1?.4:1)*(w.wY>0?.5:1);
+  if(cand&&R()<(.4+((cand.mood??60)<40?.3:0)+(rumLast(cand.id,t.id)?.2:0))*will){const from=T(cand.tm);release(w);N('t',`${t.name} buy ${dname(cand)} out of a ${from.name} contract; ${dname(w)} is released`);sign(cand,t,y+ri(1,3),true);cand.prev=t.id}
  }
  // junior ladder: Apex front-runners graduate, Velo front-runners step up, the rest stay or drop out
  for(const d of S.drivers)if(d.st==='fa')d.faY++;
@@ -1269,6 +1278,7 @@ function newSeason(){
  for(const d of S.drivers){if(d.st==='ret')continue;d.o0=ovr(d);d.jp=0;d.jw=0;d.jn=0;if(d.st==='jr')d.jcar=rnd(-2.5,2.5)}
  fillTD(y,N,active().sort((a,b)=>b.bud-a.bud));
  const cal=newCal(y);for(const t of active())chooseFuel(t,cal,N);
+ for(const t of S.teams)delete t.kS;
  S.year=y;S.round=0;S.cal=cal;S.phase='off';S.ui.sess=null;makePred();
  S.off=S.offN;S.news.unshift(...S.offN.map(([k,t])=>({y,k,t})));S.news.length=Math.min(S.news.length,500);delete S.offN;
  // prune long-retired drivers no one will look up
@@ -1514,7 +1524,7 @@ function how(){return `<details class="how"><summary>How the league works</summa
  <li>Tracks run from 3.3 to 7 km and races from 240 to 320 km, so each needs a different amount of fuel. Before each season every team picks a car concept for that year's calendar: light cars are about 0.17s a lap quicker and the best bet over a season, but their small tank forces lift-and-coast in thirsty races. Heavy cars are slower everywhere but can push in any race, so weaker teams often take the heavy gamble to steal points on the long tracks.</li>
  <li>Weather can change mid-race. A dry race can get a shower of unknown length, and a wet one can dry out. Cars on the wrong tyres lose about 8 seconds a lap. Most teams pit within two laps; a few gamble that the shower will pass.</li>
  <li>Below the championship sit two junior series: the Velo Cup (20 drivers, 16 and 17 year olds) and the Apex Series above it (18 drivers). The top seven teams run academies, place their juniors at smaller teams for experience, and call them up when they are ready. A loan ends after two seasons or at 23: the driver then simply belongs to the team they race for. Back-of-grid teams favour cheap, high-potential rookies and will drop a journeyman to make room, so most rookies start there.</li>
- <li>Drivers mostly move up. They usually re-sign, and only push to leave when a stronger team has a seat they could take, or when the relationship has broken down. Team strength is sticky: car performance each winter is anchored to budget, R&amp;D and reputation, so top teams almost always have a top-half car, the midfield swaps places, and the backmarkers struggle unless a new rule set shakes things up. When a driver is injured in a crash, the team's substitute often comes from an academy.</li>
+ <li>Drivers mostly move up. They usually re-sign, and only push to leave when a stronger team has a seat they could take, or when the relationship has broken down. Race winners almost always stay and get longer deals. A buyout needs a willing driver: the new team must be clearly stronger, nobody is bought straight after signing, drivers who have just moved rarely move again, and happy winners and champions are hard to prise away. In the off-season everyone judges team strength half on what the season showed and half on the new car, since nobody knows next year's order for sure. Team strength is sticky: car performance each winter is anchored to budget, R&amp;D and reputation, so top teams almost always have a top-half car, the midfield swaps places, and the backmarkers struggle unless a new rule set shakes things up. When a driver is injured in a crash, the team's substitute often comes from an academy.</li>
  <li>Each team's budget is its income for the year: prize money (flatter than results), sponsors who follow prestige, and what the owners put in. Poorly funded, unpopular teams are the ones that fold.</li>
  <li>Three dry tyres: softs are about half a second a lap quicker than mediums but wear nearly twice as fast; hards are slower but last about half as long again. Every tyre has a life, and past it the wear rate jumps, so overstretching a stint costs more than an extra stop. Dry Grand Prix strategies must use two compounds.</li>
  <li>Before the race each pit wall works out the quickest strategies for the track and picks one. Better pit walls (a team rating) make fewer mistakes. Cars starting outside the top ten often start on hards and run long, hoping for a safety car.</li>
