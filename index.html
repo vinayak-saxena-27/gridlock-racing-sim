@@ -366,6 +366,8 @@ function persona(d){const a=d.aggr??50,t=d.team??50,m=d.media??50;
  return a>70&&t<38?'Lone wolf':m>70&&a>62?'Firebrand':a>70?'Hard charger':t>72&&a<45?'Loyal wingman':m>72?'Showman':m<30&&a<42?'Ice-cold':t>72?'Team player':t<30?'Self-first':a<30?'Calculated':'Balanced'}
 // sponsorship backing: common among drivers who need it to get a seat, rare among the quick ones
 const payRoll=d=>{const o=ovr(d),j=d.st==='jr'?d.pot-8:o;return R()<(j<68?.24:j<74?.12:j<80?.05:.015)?Math.round(rnd(8,32)):0};
+const fmTag=d=>{const f=d.fm||0,t=(st,l,tip)=>`<span class="tag" style="${st}" title="${tip}">${l}</span>`;
+ return f>=1.4?t('background:#f5c400;color:#111','Hot streak','Results well above what the car should give'):f>=.6?t('background:light-dark(#d9ecdf,#1f3a29);color:inherit','In form','Recent results above expectations'):f<=-1.4?t('','Slump','Results well below what the car should give'):f<=-.6?t('background:var(--card);color:var(--mut)','Out of form','Recent results below expectations'):''};
 function mkDriver(o){let rg,last,first;for(let k=0;k<40;k++){rg=pickReg();last=pick(rg.l);first=pick(rg.f);const l2=last,f2=first;if(!S.drivers.some(x=>x.st!=='ret'&&(x.last===l2&&(x.first===f2||k<20))))break}const d={id:S.nid++,first,last,nat:pick(rg.n),age:ri(20,33),pace:70,race:70,cons:70,pot:80,tm:null,until:0,st:'fa',faY:0,prev:null,cw:0,cp:0,ct:0,cs:0,hist:[],jp:0,jw:0,jn:0,aggr:trait(),team:trait(),media:trait(),mood:60,pop:rnd(5,20),...o};d.code=uniqCode(d.last);d.pot=Math.max(d.pot,d.pace);stats(d);if(d.pay===undefined)d.pay=payRoll(d);d.o0=ovr(d);S.drivers.push(d);return d}
 function mkJunior(ser='V'){const a=ser==='A',p=a?rnd(56,76):rnd(48,68);return mkDriver({age:a?ri(18,21):ri(16,17),pace:p,race:rnd(42,64)+(a?6:0),cons:rnd(42,66)+(a?6:0),pot:clamp(soft(p+rnd(0,12)+(R()<.16?rnd(6,20):0)+(R()<.05?rnd(12,22):0)),50,99),st:'jr',ser,jcar:rnd(-2.5,2.5)})}
 const SER={V:'Velo Cup',A:'Apex Series'};
@@ -481,7 +483,7 @@ const sdOf=(d,wet)=>(.16+(100-d.cons)*.0055)*(wet?1.7:1);
 function simQuali(e){
  const tr=TRACKS[e.t];if(e.wet===null)e.wet=R()<tr.rain;
  const base=tr.base*(1-.017)+(e.wet?7*LS(tr.base):0);
- e.form={};for(const x of entries())e.form[x.id]=+(gauss()*1.1).toFixed(2);
+ e.form={};for(const x of entries())e.form[x.id]=+(gauss()*1.1+(D(x.id)?.fm||0)*.8).toFixed(2); // weekend luck plus the driver's current run of form
  const ent=entries().map(x=>{const d=D(x.id),t=T(x.tm);return{...x,p:perf(d,t,e.wet,e)+.19*((d.quali??d.pace)-d.pace),sd:sdOf(d,e.wet)*.45,q:[]}});
  const sc=LS(tr.base),run=l=>l.forEach(x=>{const f=CB[T(x.tm).fuel||'B']*sc,a=base+(100-x.p)*LT*sc+f+gauss()*x.sd*sc,b=base+(100-x.p)*LT*sc+f+gauss()*x.sd*sc-.15;
   // now and then a session goes wrong: a mistake on the final run, a deleted lap, traffic. Less consistent drivers and rain make it likelier.
@@ -864,6 +866,14 @@ function talk(e,sim){const res=sim.res,out=[],used=new Set(),tr=TRACKS[e.t].name
   d.pop=clamp((d.pop??30)+(q.tone==='o'?.8:q.tone==='n'?.3:0)*(100-(d.pop??30))/60,0,100);
   const score=(q.tone==='o'?3:q.tone==='n'?1:.3)+({feud:5,victim:2.5,dsq:5,pen:1.5,grid:.5,refused:4,champ:6,maiden:4,mech:1.5,grumble:2,gave:1.5,blocker:2,winBack:2,wetWin:1.5,dnq:2,runner:3}[k]||0)+(k.startsWith('win')||k==='win'?1:0);
   if(HL[k]&&score>ps&&(q.tone==='o'||['champ','maiden','winBack','wetWin','refused','blocker','dnq','runner','feud','dsq'].includes(k))){ps=score;press={id:d.id,t:head(k,d,{...ctx,team:T(d.tm)?.name||'the team',q:q.txt})}}};
+ // Form: a run of results above or below what the car should deliver builds confidence (or drains it). It fades over a few races,
+ // and consistent drivers swing less. Driver-caused crashes hurt; breakdowns and being taken out by others don't.
+ if(sim.kind==='r'){const ex=[...res].filter(x=>x.st==='fin').sort((a,b)=>{const pa=T(a.tm)?.car*.62+(D(a.id)?.pace||70)*.38,pb=T(b.tm)?.car*.62+(D(b.id)?.pace||70)*.38;return pb-pa}).map(x=>x.id);
+  for(const x of res){const d=D(x.id);if(!d)continue;const mate=res.find(y=>y.tm===x.tm&&y.id!==x.id),own=x.st==='dnf'&&/crash|turn 1/.test(x.gap)&&!/after contact with/.test(x.gap)?1:0;
+   let dl=0;if(x.st==='fin')dl+=clamp((ex.indexOf(x.id)+1-x.pos)/4,-1.5,1.5)+(x.pos===1?.4:0);if(own)dl-=.7;
+   if(mate&&x.st==='fin'&&mate.st==='fin')dl+=x.pos<mate.pos?.35:-.35;
+   const was=d.fm||0;d.fm=clamp(was*.8+dl*(1.3-(d.cons??70)/100)*.95+gauss()*.25,-3,3);
+   if(was<1.4&&d.fm>=1.4&&x.pos<=10)(S.fmN??=[]).push(`${dname(d)} is on a hot streak`);if(was>-1.4&&d.fm<=-1.4&&tStars(T(x.tm))>=3)(S.fmN??=[]).push(`${dname(d)} is in a slump`)}}
  if(sim.kind==='r')for(const x of res){const d=D(x.id);if(!d)continue;const self=(100-(d.team??50))/100,loud=(d.media??50)/100,mate=res.find(y=>y.tm===x.tm&&y.id!==x.id);
   // weekly mood: beaten by your team-mate stings, more so for self-first drivers; breakdowns anger the outspoken
   let dm=0;if(mate&&mate.pos<x.pos)dm-=1+2*self;else if(mate)dm+=.7;if(x.pts)dm+=.8;if(x.dsq)dm-=4;if(x.st==='dnf'&&!x.dsq&&!/crash/.test(x.gap))dm-=1.5+2.5*loud;d.mood=clamp((d.mood??60)+dm,0,100);
@@ -986,6 +996,14 @@ const QA={
   o:["I'd like to see it finish a few races before I believe anything.","We're throwing away points every month. Somebody has to fix it.","Ask the engineers. I'm tired of parking it."],
   n:["It's painful, but the team is working flat out on it.","Every failure teaches us something. We need fewer lessons.","The pace is there. We need the reliability to match."],
   r:["The team is working on it.","Not ideal.","We'll get there."]},
+ hot:{q:["You've been flying lately. What has clicked?","Is this the best form of your career?","Can you keep this run going?"],
+  o:["I'm driving better than anyone out there right now. Simple.","Everyone's asking what changed. Nothing. This is just me.","Keep giving me this car and I'll keep winning these fights."],
+  n:["I feel really comfortable in the car and the confidence is there.","It's a good run, but it can change quickly, so we stay focused.","The team has given me a great car and I'm making the most of it."],
+  r:["Feels good.","Keep it going.","Just driving."]},
+ cold:{q:["Results have dried up lately. What's going on?","Are you losing confidence in the car?","How do you get out of this run?"],
+  o:["Look at the car before you look at me.","I've had worse spells. I don't need to justify myself.","A few bad races don't change who I am."],
+  n:["It's been a difficult few weekends. I need to reset and get back to basics.","We know where we're losing time. It will come back.","Confidence goes up and down. One good race and it's back."],
+  r:["Tough run.","Working on it.","It'll turn."]},
  slump:{q:["No points in {n} races. What has gone wrong?","Where has your form gone?","Is this the hardest spell of your career?"],
   o:["Bad luck, bad strategy and bad timing. None of it is my driving.","Points come back. Talent doesn't disappear.","Write me off if you want. I'll enjoy proving you wrong."],
   n:["It's been a tough run. We've identified a few things and the next races will tell.","I need to put a clean weekend together. That's all it takes.","Confidence is fine. Results will follow."],
@@ -1018,6 +1036,7 @@ function presser(e,sim){const idx=S.cal.indexOf(e),left=S.cal.length-1-idx,st=st
   const fe=Object.entries(S.riv||{}).find(([k,r])=>r.h>=40&&k.split('-').map(Number).includes(d.id));if(fe)add('feud',1.3+fe[1].h/80,{rival:D(fe[0].split('-').map(Number).find(x=>x!==d.id))});
   const dnf=S.cal.slice(0,idx+1).reduce((a,x)=>a+(x.r||[]).filter(r=>r.id===d.id&&r.st==='dnf'&&!r.dsq&&!/crash/.test(r.gap)).length,0);if(dnf>=3)add('rel',1+dnf*.3,{dnf});
   const last=S.cal.slice(Math.max(0,idx-4),idx+1).map(x=>(x.r||[]).find(r=>r.id===d.id)).filter(Boolean);if(last.length>=5&&last.every(r=>!r.pts)&&tStars(t)>=3)add('slump',1.8,{n:last.length});
+  if((d.fm||0)>=1.5)add('hot',1.3+(d.fm-1.5)*.6);else if((d.fm||0)<=-1.5&&tStars(t)>=3)add('cold',1.2);
   if(!d.cs&&idx<S.cal.length*.5)add('rookie',.9+(d.pot>85?.5:0));
   if((t.car-(t.c0??t.car))>=3&&rank<=12)add('upgrade',1.1);
   if(d.age>=34)add('vet',.7)}
@@ -1056,7 +1075,7 @@ function develop(){
  const y=S.year,r=S.round+1,act=active();S.rn=[];S.inno??=[];
  for(const d of S.drivers)if(d.st==='race')d.mood=(d.mood??60)+(60-(d.mood??60))*.04;
  const N=s=>{S.rn.push(s);S.news.unshift({y,k:'d',t:`After round ${r}: ${s}`})};
- for(const m of heal(false))N(m);for(const m of S.injN||[])N(m);S.injN=[];
+ for(const m of heal(false))N(m);for(const m of S.injN||[])N(m);S.injN=[];for(const m of S.fmN||[])N(m);S.fmN=[];
  jrRound();
  const lead=Math.max(...act.map(t=>t.car)),st=stand(),pos=id=>st.tm.findIndex(x=>x.id===id),left=S.cal.length-1-S.round;
  // 1. steady upgrades: spend sets the rate, and teams further behind the leader gain faster because known solutions are easy to copy
@@ -1275,7 +1294,7 @@ function newSeason(){
   for(let k=mem;k<(byAtt.indexOf(t)<4?3:2);k++){const c=S.drivers.filter(d=>d.st==='jr'&&!d.acad).sort((a,b)=>(b.pot+rnd(0,6))-(a.pot+rnd(0,6)))[0];if(!c)break;c.acad=t.id;N('a',`${t.name} sign ${dname(c)} (${c.age}, ${SER[c.ser]}) to their junior academy`)}}
  while(S.drivers.filter(d=>d.st==='jr'&&d.ser==='V').length<20)mkJunior('V');
  while(S.drivers.filter(d=>d.st==='jr'&&d.ser==='A').length<18)mkJunior('A');
- for(const d of S.drivers){if(d.st==='ret')continue;d.o0=ovr(d);d.jp=0;d.jw=0;d.jn=0;if(d.st==='jr')d.jcar=rnd(-2.5,2.5)}
+ for(const d of S.drivers){if(d.st==='ret')continue;d.fm=(d.fm||0)*.3;d.o0=ovr(d);d.jp=0;d.jw=0;d.jn=0;if(d.st==='jr')d.jcar=rnd(-2.5,2.5)}
  fillTD(y,N,active().sort((a,b)=>b.bud-a.bud));
  const cal=newCal(y);for(const t of active())chooseFuel(t,cal,N);
  for(const t of S.teams)delete t.kS;
@@ -1432,7 +1451,7 @@ function vProf(){const [k,v]=S.ui.prof.split(':'),id=+v,x=`<div class="x" style=
   const prog=[...d.hist.filter(h=>h.o!=null).map(h=>({y:h.y,o:h.o})),{y:S.year,o:ovr(d)}].filter((p,i,a)=>a.findIndex(q=>q.y===p.y)===i);
   return `${x}<p class="sub">${flag(d.nat)}${NAT[d.nat]?.[0]||''} · ${d.age} years old · ${esc(d.code)}</p><h2 style="margin:4px 0 6px;font-size:32px">${esc(dname(d))}</h2><p style="margin:0">${status}</p>
    ${ac?`<p style="margin:4px 0 0">Member of the ${tLabel(ac)} junior academy${t&&t!==ac?', placed here for experience':''}</p>`:gr?`<p class="sub" style="margin:4px 0 0">Graduate of the ${esc(gr.name)} academy</p>`:''}
-   <div class="kpis"><div><span>Rating</span>${stars(dStars(d))}</div><div><span>Titles</span><b>${d.ct}</b></div><div><span>Wins</span><b>${d.cw+(me?.w||0)}</b></div><div><span>Podiums</span><b>${d.cp+(me?.pod||0)}</b></div><div><span>Starts</span><b>${d.cs}</b></div><div><span>Popularity</span><b>${Math.round(d.pop??0)}</b></div>${me&&d.st!=='jr'?`<div><span>${S.year} standing</span><b>P${rank}, ${me.pts} pts</b></div>`:''}</div>
+   <div class="kpis"><div><span>Rating</span>${stars(dStars(d))}</div>${d.st==='race'||d.st==='inj'?`<div><span>Form</span><b>${(f=>f>=1.4?'Hot streak':f>=.6?'In form':f<=-1.4?'Slump':f<=-.6?'Out of form':'Steady')(d.fm||0)}</b></div>`:''}<div><span>Titles</span><b>${d.ct}</b></div><div><span>Wins</span><b>${d.cw+(me?.w||0)}</b></div><div><span>Podiums</span><b>${d.cp+(me?.pod||0)}</b></div><div><span>Starts</span><b>${d.cs}</b></div><div><span>Popularity</span><b>${Math.round(d.pop??0)}</b></div>${me&&d.st!=='jr'?`<div><span>${S.year} standing</span><b>P${rank}, ${me.pts} pts</b></div>`:''}</div>
    ${(()=>{const tb=(l,r,v)=>`<div class="trait"><span>${l}</span><div><b style="left:${v}%"></b></div><span>${r}</span></div>`,md=d.mood??60;
     return `<h3>Personality: ${persona(d)}</h3>${tb('Patient','Aggressive',d.aggr??50)}${tb('Self-first','Team player',d.team??50)}${tb('Reserved','Outspoken',d.media??50)}${d.st==='race'?`<p class="sub" style="margin-top:6px">Relationship with ${esc(t?.name||'the team')}: <b>${md>72?'Strong':md>50?'Good':md>35?'Strained':'Breaking down'}</b></p>`:''}`})()}
    ${(()=>{const fe=Object.entries(S.riv||{}).filter(([k,r])=>r.h>=20&&k.split('-').map(Number).includes(d.id)).sort((a,b)=>b[1].h-a[1].h).slice(0,3);
@@ -1531,6 +1550,7 @@ function how(){return `<details class="how"><summary>How the league works</summa
  <li>Undercuts: a car stuck within a second and a half of the one ahead may pit early, because fresh tyres are faster than worn ones. The car ahead can cover by pitting the next lap. Late safety cars tempt teams into a cheap stop for softs.</li>
  <li>Team orders: in the second half of the season, a team whose title contender is running just behind a team-mate who can no longer win it will usually swap them. In the last four rounds they also back the clear leader of two contenders. Most drivers obey; one still in the fight themselves often refuses.</li>
  <li>At any point in a race, a team may let a clearly faster driver (fresher tyres, quicker car-driver combination) past a team-mate to chase the car ahead. If the faster driver hasn't passed within six laps, the place is handed back. Late in the season, a driver out of the title race defends far harder against a team-mate's title rival.</li>
+ <li>Drivers have form. A run of results better than the car should give (beating the team-mate, finishing ahead of faster cars) builds confidence; poor results and crashes the driver caused drain it. Form fades over a few races, swings less for consistent drivers, and mostly resets over the winter. It is worth up to about a tenth of a second a lap and shows as Hot streak, In form, Out of form or Slump.</li>
  <li>Every team has a technical director with a rating and a specialty (aerodynamics, power units or chassis). The director adds to the team's R&amp;D strength, which drives in-season upgrades and breakthroughs. When the rules change, a strong director and a specialty that suits the new rules give a better start. Rich teams poach star designers from weaker teams; a new director needs a season to settle in.</li>
  <li>Some drivers bring sponsorship money (shown next to their name in the driver market). Cash-strapped teams weigh that money against speed and are more likely to keep a pay driver, so most of them race at the back of the grid.</li>
  <li>Before each season the pundits predict the title winner and the team order from winter testing. At the end of the year the season review names the surprise package, the biggest flop, and whether the pundits' title pick came good.</li>
@@ -1566,7 +1586,7 @@ function vOff(){
  ${predBox()}<div class="cols"><div>${sec('j','Arrivals and rebrands')}${sec('x','Withdrawals')}${sec('r','Car development')}${sec('s','Technical directors')}${sec('o','Retirements')}</div><div>${sec('t','Driver market')}${sec('a','Junior academies')}${sec('g','Junior ladder')}</div></div>`;
 }
 function dTable(rows){return `<div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Driver</th><th>Team</th><th class="n">Pts</th><th class="n">Wins</th><th class="n">Podiums</th><th class="n">Poles</th><th class="n">DNQ</th></tr></thead><tbody>${rows.map((x,i)=>{const d=D(x.id),t=T(x.tm);
- return `<tr${x.tm===S.fav?' class="fav"':''}><td class="n">${i+1}</td><td>${dLabel(d)}</td><td>${tLabel(t)}</td><td class="n"><b>${x.pts}</b></td><td class="n">${x.w}</td><td class="n">${x.pod}</td><td class="n">${x.pole}</td><td class="n">${x.dnq||''}</td></tr>`}).join('')}</tbody></table></div>`}
+ return `<tr${x.tm===S.fav?' class="fav"':''}><td class="n">${i+1}</td><td>${dLabel(d)}${d&&S.phase!=='end'?fmTag(d):''}</td><td>${tLabel(t)}</td><td class="n"><b>${x.pts}</b></td><td class="n">${x.w}</td><td class="n">${x.pod}</td><td class="n">${x.pole}</td><td class="n">${x.dnq||''}</td></tr>`}).join('')}</tbody></table></div>`}
 function cTable(rows){const max=Math.max(1,...rows.map(r=>r.pts));return `<div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Team</th><th class="n">Pts</th><th></th><th class="n">Wins</th><th class="n">DNQ</th></tr></thead><tbody>${rows.map((x,i)=>{const t=T(x.id);
  return `<tr${x.id===S.fav?' class="fav"':''}><td class="n">${i+1}</td><td>${tLabel(t)}${t.act?'':'<span class="tag g">Withdrawn</span>'}</td><td class="n"><b>${x.pts}</b></td><td><span class="bar2"><b style="width:${x.pts/max*100}%;background:${t.color}"></b></span></td><td class="n">${x.w}</td><td class="n">${x.dnq||''}</td></tr>`}).join('')}</tbody></table></div>`}
 function vStand(){const st=stand(),done=S.cal.filter(e=>e.r).length;

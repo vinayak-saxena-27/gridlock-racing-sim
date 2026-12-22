@@ -38,5 +38,6 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - Technical directors: each team has a rated design chief with a specialty (aero, power units, chassis) that adds to R&D and matters most when the rules change. Rich teams poach star designers.
 - Pay drivers: some drivers bring sponsorship; cash-strapped teams trade speed for money, so most pay drivers race at the back.
 - Pundit predictions before each season, judged at the end: surprise package, biggest flop, and whether the title pick came good.
+- Driver form: results above or below what the car should give build or drain confidence (up to about 0.1s a lap). Fades over a few races, steadier for consistent drivers, mostly resets in winter. Shown as Hot streak / In form / Out of form / Slump, with streak headlines and press questions.
 
 Saves live in the browser's localStorage.
