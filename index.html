@@ -115,7 +115,7 @@ details.how li{margin-bottom:6px;max-width:75ch}
 .form{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
 .form span{min-width:34px;text-align:center;font-size:13px;font-weight:700;border-radius:4px;padding:2px 4px;background:var(--card)}
 .form .p1{background:#f5c400;color:#111}.form .pod{background:var(--ink);color:var(--bg)}.form .pts{background:light-dark(#d9ecdf,#1f3a29)}.form .bad{color:var(--red)}
-.kpis{display:flex;flex-wrap:wrap;gap:10px 30px;margin:14px 0}.kpis div span{display:block;color:var(--mut);font-size:13px}.kpis b{font-size:26px;line-height:1.1}
+.kpis{display:flex;flex-wrap:wrap;gap:10px 30px;margin:14px 0}.kpis div>span:not(.st){display:block;color:var(--mut);font-size:13px}.kpis b{font-size:26px;line-height:1.1}
 .lcw{margin-top:10px}.lcw svg{display:block;width:100%}
 .lcw polyline{fill:none;stroke-linejoin:round}.lcw polyline:hover{stroke-width:4!important;opacity:1!important}
 .link{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
@@ -364,9 +364,39 @@ const trait=()=>Math.round(clamp(50+gauss()*18,5,95));
 // a one- or two-word label for the mix of traits, for tables and profiles
 function persona(d){const a=d.aggr??50,t=d.team??50,m=d.media??50;
  return a>70&&t<38?'Lone wolf':m>70&&a>62?'Firebrand':a>70?'Hard charger':t>72&&a<45?'Loyal wingman':m>72?'Showman':m<30&&a<42?'Ice-cold':t>72?'Team player':t<30?'Self-first':a<30?'Calculated':'Balanced'}
-function mkDriver(o){let rg,last,first;for(let k=0;k<40;k++){rg=pickReg();last=pick(rg.l);first=pick(rg.f);const l2=last,f2=first;if(!S.drivers.some(x=>x.st!=='ret'&&(x.last===l2&&(x.first===f2||k<20))))break}const d={id:S.nid++,first,last,nat:pick(rg.n),age:ri(20,33),pace:70,race:70,cons:70,pot:80,tm:null,until:0,st:'fa',faY:0,prev:null,cw:0,cp:0,ct:0,cs:0,hist:[],jp:0,jw:0,jn:0,aggr:trait(),team:trait(),media:trait(),mood:60,pop:rnd(5,20),...o};d.code=uniqCode(d.last);d.pot=Math.max(d.pot,d.pace);stats(d);d.o0=ovr(d);S.drivers.push(d);return d}
+// sponsorship backing: common among drivers who need it to get a seat, rare among the quick ones
+const payRoll=d=>{const o=ovr(d),j=d.st==='jr'?d.pot-8:o;return R()<(j<68?.24:j<74?.12:j<80?.05:.015)?Math.round(rnd(8,32)):0};
+function mkDriver(o){let rg,last,first;for(let k=0;k<40;k++){rg=pickReg();last=pick(rg.l);first=pick(rg.f);const l2=last,f2=first;if(!S.drivers.some(x=>x.st!=='ret'&&(x.last===l2&&(x.first===f2||k<20))))break}const d={id:S.nid++,first,last,nat:pick(rg.n),age:ri(20,33),pace:70,race:70,cons:70,pot:80,tm:null,until:0,st:'fa',faY:0,prev:null,cw:0,cp:0,ct:0,cs:0,hist:[],jp:0,jw:0,jn:0,aggr:trait(),team:trait(),media:trait(),mood:60,pop:rnd(5,20),...o};d.code=uniqCode(d.last);d.pot=Math.max(d.pot,d.pace);stats(d);if(d.pay===undefined)d.pay=payRoll(d);d.o0=ovr(d);S.drivers.push(d);return d}
 function mkJunior(ser='V'){const a=ser==='A',p=a?rnd(56,76):rnd(48,68);return mkDriver({age:a?ri(18,21):ri(16,17),pace:p,race:rnd(42,64)+(a?6:0),cons:rnd(42,66)+(a?6:0),pot:clamp(soft(p+rnd(0,12)+(R()<.16?rnd(6,20):0)+(R()<.05?rnd(12,22):0)),50,99),st:'jr',ser,jcar:rnd(-2.5,2.5)})}
 const SER={V:'Velo Cup',A:'Apex Series'};
+/* Technical directors. Each team's design chief adds to its R&D strength. Their specialty matters most when the rules
+   change: an aerodynamicist thrives under aero-led rules, a power-unit expert under hybrid rules. Rich teams poach the best. */
+const SPEC={aero:'Aerodynamics',power:'Power units',chassis:'Chassis'},ESPEC={ge:'aero',hd:'aero',hy:'power',lw:'chassis',cc:'chassis',td:'chassis'};
+function mkTD(o){const rg=pickReg();const s={id:S.nid++,first:pick(rg.f),last:pick(rg.l),nat:pick(rg.n),age:ri(38,56),skill:+clamp(soft(rnd(50,84)+(R()<.1?rnd(6,13):0)),40,98).toFixed(1),spec:pick(Object.keys(SPEC)),tm:null,until:0,st:'fa',hist:[],...o};(S.staff??=[]).push(s);return s}
+const tdOf=t=>t&&S.staff?.find(s=>s.tm===t.id&&s.st==='job');
+const tdName=s=>s?`${s.first} ${s.last}`:'';
+function rdE(t){const s=tdOf(t);return (t.rd??60)*.55+(s?s.skill*(t.tdNew?.7:1):45)*.45}
+function hireTD(s,t,y,N,why){const was=T(s.tm);s.tm=t.id;s.st='job';s.until=y+ri(2,4);t.tdNew=1;s.hist.push({y,tm:t.id});
+ if(N)N('s',why||`${t.name} appoint ${tdName(s)} as technical director${was&&was.id!==t.id?` (from ${was.name})`:''}`)}
+function staffSetup(){if(S.staff)return;S.staff=[];const y=S.year;
+ const ts=active().sort((a,b)=>b.bud-a.bud+rnd(-25,25));for(let i=0;i<ts.length+6;i++)mkTD();
+ const pool=[...S.staff].sort((a,b)=>b.skill-a.skill);ts.forEach((t,i)=>{const s=pool[i];s.tm=t.id;s.st='job';s.until=y+ri(0,3);s.hist.push({y,tm:t.id})})}
+// winter staff market: ageing, retirements, renewals, poaching by rich teams, and every seat filled
+function staffMarket(y,N,byAtt){
+ for(const s of S.staff){if(s.st==='ret')continue;s.age++;s.skill=+clamp(s.skill+(s.age<48?rnd(-.5,2):s.age>58?rnd(-2.5,.5):rnd(-1,1)),35,98).toFixed(1);
+  if(s.age>=60&&R()<.12+(s.age-60)*.12){const t=T(s.tm);s.st='ret';s.tm=null;if(t||s.skill>78)N('s',`Technical director ${tdName(s)} retires at ${s.age}${t?`, leaving ${t.name}`:''}`)}}
+ for(const t of S.teams)t.tdNew=0;
+ for(const s of S.staff)if(s.st==='job'&&(!T(s.tm)?.act)){s.st='fa';s.tm=null}
+ for(const s of S.staff)if(s.st==='job'&&s.until<y){if(R()<.7)s.until=y+ri(2,4);else{const t=T(s.tm);s.st='fa';s.tm=null;N('s',`${tdName(s)} leaves ${t?.name} as their contract ends`)}}
+ // poaching: the richest teams go after a clearly better designer, at a weaker team or available
+ for(const t of [...active()].sort((a,b)=>b.bud-a.bud).slice(0,5)){const me=tdOf(t),ms=me?me.skill:0;
+  const c=S.staff.filter(s=>s.st!=='ret'&&s.tm!==t.id&&s.skill>ms+5&&(s.st==='fa'||T(s.tm).bud<t.bud-10)).sort((a,b)=>b.skill-a.skill)[0];
+  if(c&&R()<(c.st==='fa'?.8:.5)){const from=T(c.tm);if(me){me.st='fa';me.tm=null}hireTD(c,t,y,N,from?`Star designer ${tdName(c)} leaves ${from.name} for ${t.name}${me?`, replacing ${tdName(me)}`:''}`:null)}}
+ // every team needs one: what a team can afford limits who it gets
+ fillTD(y,N,byAtt);
+ S.staff=S.staff.filter(s=>s.st!=='ret'||s.skill>80||s.hist.length>3)}
+function fillTD(y,N,ts){while(S.staff.filter(s=>s.st==='fa').length<6)mkTD({age:ri(34,44),skill:+rnd(48,76).toFixed(1)});
+ for(const t of ts)if(t.act&&!tdOf(t)){const cap=55+Math.min(t.bud,180)/4;const c=S.staff.filter(s=>s.st==='fa').sort((a,b)=>(b.skill-Math.max(0,b.skill-cap)*1.6+rnd(0,4))-(a.skill-Math.max(0,a.skill-cap)*1.6+rnd(0,4)))[0];if(c)hireTD(c,t,y,N)}}
 // Team names come in several shapes so the grid doesn't read as twenty "X Racing"s. No word is reused while
 // any current team, or one that left in the last ten years, still carries it.
 function nameWords(){const w=new Set();for(const t of S.teams)if(t.act||S.year-(t.left||0)<10)for(const n of [t.name,...(t.names||[]).map(x=>x.n)])for(const x of n.split(' '))if(x.length>3)w.add(x);return w}
@@ -414,7 +444,7 @@ function newGame(){
 const seats=t=>S.drivers.filter(d=>d.tm===t.id&&d.st==='race').length;
 function sign(d,t,until,quiet){const was=d.tm;if(was!==t.id)d.mood=60;d.tm=t.id;d.st='race';d.until=until;d.faY=0;if(d.acad===t.id){d.grad=t.id;d.acad=null}
  if(!quiet&&S.offN&&d.acad&&d.acad!==t.id&&was!==t.id)S.offN.push(['t',`${dname(d)} joins ${t.name} on loan from the ${T(d.acad)?.name} academy (until ${until})`]);
- else if(!quiet&&S.offN){if(was===t.id)S.offN.push(['t',`${dname(d)} re-signs with ${t.name} until ${until}`]);else S.offN.push(['t',`${dname(d)} joins ${t.name}${d.prev?'':' as a rookie'} (until ${until})`])}d.prev=t.id}
+ else if(!quiet&&S.offN){if(was===t.id)S.offN.push(['t',`${dname(d)} re-signs with ${t.name} until ${until}`]);else S.offN.push(['t',`${dname(d)} joins ${t.name}${d.prev?'':' as a rookie'}${d.pay?`, bringing ${d.pay}M of sponsorship`:''} (until ${until})`])}d.prev=t.id}
 function release(d){d.tm=null;d.st='fa'}
 /* Points formats. Most rounds pay the top ten. Crown events pay more and deeper, and bonus rounds add a point
    for pole and for fastest lap (fastest lap only counts inside the top ten), which changes late-race strategy. */
@@ -917,6 +947,7 @@ function renewOdds(d){const t=T(d.tm);if(!t||!t.act||d.sub)return 0;const m=S.dr
  if(rd>0&&rd+6<rt*2&&upOpen(d))p-=.55; // too good for this seat, and a better team has a place: the driver ranks well above where the team's cars run
  if(rd>rt*2+10)p-=.25;     // well below what the team expects
  if(d.acad&&d.acad!==t.id)p-=.35;
+ if(d.pay&&t.bud<100)p+=.15; // the sponsorship keeps the seat warm
  if(rt>top.length/2&&d.age>=27&&ovr(d)<75&&S.drivers.some(o=>o.st==='jr'&&o.ser==='A'&&o.pot>ovr(d)+4&&jrStand('A').indexOf(o)<8))p-=.4; // a back-of-grid team would rather blood a promising graduate than keep a journeyman
  return clamp(p,.05,.95)}
 const rumLast=(d,t)=>(S.rum||[]).some(x=>x.y===S.year&&x.st==='open'&&x.d===d&&x.t===t);
@@ -1029,12 +1060,12 @@ function develop(){
  for(const t of act){
   const spend=Math.min(t.bud,130)/130;
   if(lastEra()){ // the rules change next year: effort is split between this car and the next one
-   const f=t.fx??.4;t.prep=(t.prep||0)+spend*f*(.7+(t.rd??60)/200)*rnd(.6,1.4);
+   const f=t.fx??.4;t.prep=(t.prep||0)+spend*f*(.7+rdE(t)/200)*rnd(.6,1.4);
    if(!t.allIn&&f<.6&&left<=6&&pos(t.id)>=Math.ceil(act.length/2)&&R()<.2){t.fx=.9;t.allIn=1;N(`${t.name} give up on this season and switch everyone to the ${y+1} car`)}
-   bump(t,spend*.13*(1-f)*rnd(.2,1.6)*(1+(lead-t.car)/18)*(.7+(t.rd??60)/200));continue}
+   bump(t,spend*.13*(1-f)*rnd(.2,1.6)*(1+(lead-t.car)/18)*(.7+rdE(t)/200));continue}
   if(!t.nx&&left<=8&&pos(t.id)>=Math.ceil(act.length/2)&&R()<.05){t.nx=1;N(`${t.name} stop developing this car and move everyone onto next year's design`)}
   if(t.nx){t.nxB=(t.nxB||0)+spend*.4;continue}
-  bump(t,spend*.13*rnd(.2,1.6)*(1+(lead-t.car)/18)*(.7+(t.rd??60)/200));
+  bump(t,spend*.13*rnd(.2,1.6)*(1+(lead-t.car)/18)*(.7+rdE(t)/200));
  }
  // 2. live ideas get protested or copied
  for(const v of S.inno.filter(v=>v.y===y&&!v.ban)){
@@ -1046,7 +1077,7 @@ function develop(){
  }
  // 3. breakthroughs: rare, bigger budgets find more of them, but anyone can strike gold
  for(const t of act){if(t.nx)continue;
-  if(R()<(.01+Math.min(t.bud,130)/130*.02)*(.6+(t.rd??60)/150)){const g=+rnd(1.8,4.5).toFixed(2),n=pick(INNO.filter(x=>!S.inno.some(v=>v.y===y&&v.n===x)))||pick(INNO);
+  if(R()<(.01+Math.min(t.bud,130)/130*.02)*(.6+rdE(t)/150)){const g=+rnd(1.8,4.5).toFixed(2),n=pick(INNO.filter(x=>!S.inno.some(v=>v.y===y&&v.n===x)))||pick(INNO);
    const ga=+bump(t,g).toFixed(2);S.inno.push({id:S.nid++,n,tm:t.id,g,y,r,age:0,have:{[t.id]:ga},ban:0});N(`${t.name} unveil a ${n}, worth about ${(ga*sPerPt).toFixed(2)}s a lap`)}}
  rumours(N,r);
 }
@@ -1087,6 +1118,11 @@ function awards(st){const n=st.dr.length,aw={};
   const mate=st.dr.find(y=>y.id===h.id),share=(x.pts+1)/(x.pts+(mate?.pts||0)+2);
   const sc=.35*share+.25*(r?h.r[0]/r:.5)+.15*h.q[0]/q+.25*(1-i/n);if(sc>bs){bs=sc;best=x}});
  if(best)aw.doty={id:best.id,tm:best.tm};
+ // how the pundits did: biggest surprise and biggest flop against the pre-season order, and the title pick
+ if(S.pred?.y===S.year){const act=st.tm.map(x=>x.id);let sur=null,flop=null;
+  for(const id of act){const pr=S.pred.tm.indexOf(id)+1,ar=act.indexOf(id)+1;if(!pr)continue;const d=pr-ar;
+   if(d>=3&&(!sur||d>sur.d))sur={tm:id,pr,ar,d};if(d<=-3&&(!flop||d<flop.d))flop={tm:id,pr,ar,d}}
+  aw.sur=sur;aw.flop=flop;if(S.pred.dc)aw.pdc={id:S.pred.dc,pos:st.dr.findIndex(x=>x.id===S.pred.dc)+1}}
  {const ff=[...S.drivers].filter(d=>d.st==='race').sort((a,b)=>(b.pop??0)-(a.pop??0))[0];if(ff){aw.fan={id:ff.id,tm:ff.tm};(ff.awd??=[]).push(`${S.year} Fan Favourite`)}}
  const rk=st.dr.find(x=>{const d=D(x.id);return d&&!d.cs&&!d.hist.some(h=>h.k==='f')});if(rk)aw.roty={id:rk.id,tm:rk.tm,pos:st.dr.indexOf(rk)+1};
  // overachievers: finishing position against where the car started the year
@@ -1111,6 +1147,10 @@ function endSeason(){
  for(const d of S.drivers)if(d.st==='fa'||d.st==='inj')d.hist.push({y:S.year,k:'x',o:+ovr(d).toFixed(1)});
  S.phase='end';
 }
+// Pre-season predictions: the pundits see testing times, which are close to the real order but not exact.
+function makePred(){const ts=active().map(t=>({t,v:t.car+gauss()*3.2})).sort((a,b)=>b.v-a.v).map(x=>x.t.id);
+ const dc=S.drivers.filter(d=>d.st==='race'&&!d.sub&&T(d.tm)).map(d=>({d,v:ovr(d)*.45+T(d.tm).car*.55+gauss()*2})).sort((a,b)=>b.v-a.v)[0]?.d;
+ S.pred={y:S.year,tm:ts,dc:dc?.id,dct:dc?.tm}}
 function newSeason(){
  heal(true);
  const y=S.year+1,st=stand();S.offN=[];const N=(k,s)=>S.offN.push([k,s]);
@@ -1119,11 +1159,12 @@ function newSeason(){
   t.pres=clamp(t.pres+(n/2-p)*1.6+rnd(-3,3),0,100);t.fresh=0;
   // income for next season: prize money (flatter than results), sponsors follow prestige, owners top up
   t.own=clamp((t.own??20)+gauss()*4,0,95);const pz=65-p*40/Math.max(1,n-1);
-  const mk=S.drivers.filter(d=>d.tm===t.id&&d.st==='race').reduce((a,d)=>a+(d.pop??30),0)*.12;t.inc={prize:Math.round(pz),spon:Math.round(t.pres*.6),mkt:Math.round(mk),own:Math.round(t.own)};t.bud=clamp(pz+t.pres*.6+mk+t.own+rnd(-6,6),25,200);
+  const mine=S.drivers.filter(d=>d.tm===t.id&&d.st==='race'),mk=mine.reduce((a,d)=>a+(d.pop??30),0)*.12,pay=mine.reduce((a,d)=>a+(d.pay||0),0);t.inc={prize:Math.round(pz),spon:Math.round(t.pres*.6),mkt:Math.round(mk),own:Math.round(t.own),pay};t.bud=clamp(pz+t.pres*.6+mk+t.own+pay+rnd(-6,6),25,200);
   t.hist[t.hist.length-1].w=st.tm[p].w;t.hist[t.hist.length-1].fuel=t.fuel});
  const spend0=t=>Math.min(t.bud,130),regs=S.era?.next===y,mean=order.reduce((s,t)=>s+t.car,0)/n;
  if(regs){const ne=eraOf(S.era.nk)||pick(ERAS);(S.eras??=[]).push({k:S.era.k,from:S.era.from,to:y-1});S.era={k:ne.k,from:y,next:y+ri(4,7)};syncEra();
   N('r',`The ${ne.n} era begins. Every car is redesigned and the order resets.`)}
+ staffSetup();staffMarket(y,N,[...order].sort((a,b)=>b.bud-a.bud));
  const olds=new Map(order.map(t=>[t,t.car]));
  for(const t of order){const spend=Math.min(t.bud,130);t.relE=(t.relE||0)*.25;if(t.nxB){t.car+=t.nxB*1.6;t.early=1}t.nx=0;t.nxB=0;
   if(regs)t.ch=clamp(t.ch+gauss()*.6,-1,1);
@@ -1133,10 +1174,10 @@ function newSeason(){
     Big teams are anchored near the front, mid-table teams with similar resources trade places, and poor teams are held back.
     New regulations lean harder on resources and add more luck, so the order shuffles but rarely turns upside down. */
  const zs=f=>{const v=order.map(f),m=v.reduce((a,b)=>a+b,0)/n,d=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/n)||1;return new Map(order.map((t,i)=>[t,(v[i]-m)/d]))};
-  const zc=zs(t=>t.car),zr=zs(t=>Math.min(t.bud,170)*.5+(t.rd??60)*.6+t.pres*.4),wc=regs?.2:.6,ns=regs?.62:.36;
+  const zc=zs(t=>t.car),zr=zs(t=>Math.min(t.bud,170)*.5+rdE(t)*.6+t.pres*.4),wc=regs?.2:.6,ns=regs?.62:.36;
  // new rules: last year's car counts for little; resources, the work done on the new car last season, and the concept decide it
  const zp=regs?zs(t=>t.prep||0):null,cpt=new Map();
- for(const t of order){const luck=gauss()*ns;cpt.set(t,luck);t.car=regs?wc*zc.get(t)+.4*zr.get(t)+.4*zp.get(t)+luck:wc*zc.get(t)+(1-wc)*zr.get(t)+luck}
+ for(const t of order){const td=tdOf(t),luck=gauss()*ns+(regs&&td?(td.skill-68)/28+(ESPEC[S.era.k]===td.spec?.35:0):0);cpt.set(t,luck);t.car=regs?wc*zc.get(t)+.4*zr.get(t)+.4*zp.get(t)+luck:wc*zc.get(t)+(1-wc)*zr.get(t)+luck}
  const m2=order.reduce((s,t)=>s+t.car,0)/n;
  const sd=Math.sqrt(order.reduce((a,t)=>a+(t.car-m2)**2,0)/n)||1;
  // each winter the field is spread back out: average 72, leader usually high 80s, backmarkers in the 50s. Only a team far
@@ -1215,7 +1256,7 @@ function newSeason(){
   while(seats(t)<2){const pool=S.drivers.filter(d=>d.st==='fa');
    // what the team can afford: a small budget can't pay for a top driver, so it takes cheaper or greener talent
    const cap=55+Math.min(t.bud,180)/5;
-   const sc=d=>ovr(d)-Math.max(0,ovr(d)-cap)*1.6+rnd(0,5)+(d.pop??30)*(t.bud<100?.06:.02)+(t.bud<80?(d.pot-d.pace)*.25-(ovr(d)>84?8:0):0)-(d.age>35?4:0)+(d.prev===t.id?2:0)+(rumLast(d.id,t.id)?6:0)+(d.acad&&d.acad!==t.id&&byAtt.indexOf(t)>=byAtt.length/2?5:0)+(byAtt.indexOf(t)>=byAtt.length/2&&d.cs===0&&d.age<=22?6+Math.max(0,d.pot-70)*.45:0);
+   const sc=d=>ovr(d)-Math.max(0,ovr(d)-cap)*1.6+rnd(0,5)+(d.pop??30)*(t.bud<100?.06:.02)+(t.bud<80?(d.pot-d.pace)*.25-(ovr(d)>84?8:0):0)-(d.age>35?4:0)+(d.prev===t.id?2:0)+(rumLast(d.id,t.id)?6:0)+(d.acad&&d.acad!==t.id&&byAtt.indexOf(t)>=byAtt.length/2?5:0)+(t.bud<100?(d.pay||0)*.3*(100-t.bud)/40:0)+(byAtt.indexOf(t)>=byAtt.length/2&&d.cs===0&&d.age<=22?6+Math.max(0,d.pot-70)*.45:0);
    let best=null,bs=-1e9;for(const d of pool){const s=sc(d);if(s>bs){bs=s;best=d}}
    if(!best)best=jrStand('A')[0]||mkDriver({age:ri(20,27),pace:rnd(56,72),race:rnd(50,68),cons:rnd(50,70)});
    sign(best,t,y+ri(1,2))}}
@@ -1226,8 +1267,9 @@ function newSeason(){
  while(S.drivers.filter(d=>d.st==='jr'&&d.ser==='V').length<20)mkJunior('V');
  while(S.drivers.filter(d=>d.st==='jr'&&d.ser==='A').length<18)mkJunior('A');
  for(const d of S.drivers){if(d.st==='ret')continue;d.o0=ovr(d);d.jp=0;d.jw=0;d.jn=0;if(d.st==='jr')d.jcar=rnd(-2.5,2.5)}
+ fillTD(y,N,active().sort((a,b)=>b.bud-a.bud));
  const cal=newCal(y);for(const t of active())chooseFuel(t,cal,N);
- S.year=y;S.round=0;S.cal=cal;S.phase='off';S.ui.sess=null;
+ S.year=y;S.round=0;S.cal=cal;S.phase='off';S.ui.sess=null;makePred();
  S.off=S.offN;S.news.unshift(...S.offN.map(([k,t])=>({y,k,t})));S.news.length=Math.min(S.news.length,500);delete S.offN;
  // prune long-retired drivers no one will look up
  S.drivers=S.drivers.filter(d=>d.st!=='ret'||d.ct||d.cw||S.drivers.length<400);
@@ -1396,8 +1438,10 @@ function vProf(){const [k,v]=S.ui.prof.split(':'),id=+v,x=`<div class="x" style=
  const t=T(id);if(!t)return x+'<p>Team not found.</p>';const ds=S.drivers.filter(d=>d.tm===t.id&&(d.st==='race'||d.st==='inj')),acad=S.drivers.filter(d=>d.acad===t.id&&d.st!=='ret'),st=stand().tm,me=st.find(r=>r.id===t.id),inn=(S.inno||[]).filter(v=>v.tm===t.id);
  return `${x}<p class="sub">${flag(t.nat)}${NAT[t.nat]?.[0]||''} · in the championship since ${t.since}${t.act?'':` · withdrew after ${t.left}`}</p>${t.names?.length?`<p class="sub" style="margin:2px 0 0">Formerly ${t.names.slice().reverse().map(x=>`${esc(x.n)} (to ${x.y})`).join(', ')}</p>`:''}<h2 style="margin:4px 0 6px;font-size:32px">${sw(t.color)}${esc(t.name)}</h2>
   <div class="kpis"><div><span>Tier</span>${stars(tStars(t))}</div><div><span>Car</span><b>${t.car.toFixed(1)}</b></div><div><span>Concept</span><b>${FNAME[t.fuel||'B']}</b></div><div><span>Reliability</span><b>${(t.rel*100).toFixed(1)}%</b></div><div><span>Pit wall</span><b>${Math.round(stq(t)*100)}</b></div><div><span>R&amp;D</span><b>${Math.round(t.rd??60)}</b></div><div><span>Pit crew</span><b>${Math.round(t.pit??60)}</b></div><div><span>Budget</span><b>${Math.round(t.bud)}M</b></div><div><span>Titles</span><b>${t.tt}</b></div><div><span>Wins</span><b>${t.tw+(me?.w||0)}</b></div></div>
-  ${t.inc?`<p class="sub">Income: ${t.inc.prize}M prize money, ${t.inc.spon}M sponsors, ${t.inc.mkt?t.inc.mkt+'M from driver marketing, ':''}${t.inc.own}M from the owners. Development spending is capped at 130M.</p>`:''}
-  <h3>Drivers</h3>${ds.map(d=>`<div>${dLabel(d)} <span class="sub">${d.st==='inj'?'injured':`until ${d.until}`}${d.acad&&d.acad!==t.id?`, on loan from ${esc(T(d.acad)?.name||'')}`:''}</span></div>`).join('')||'<p class="sub">None</p>'}
+  ${t.inc?`<p class="sub">Income: ${t.inc.prize}M prize money, ${t.inc.spon}M sponsors, ${t.inc.mkt?t.inc.mkt+'M from driver marketing, ':''}${t.inc.pay?t.inc.pay+'M from pay drivers\' sponsors, ':''}${t.inc.own}M from the owners. Development spending is capped at 130M.</p>`:''}
+  ${(()=>{const s=tdOf(t);if(!s)return '';const past=s.hist.filter(h=>h.tm!==t.id).map(h=>T(h.tm)?.name).filter((v,i,a)=>v&&a.indexOf(v)===i);
+   return `<h3>Technical director</h3><div>${flag(s.nat)}<b>${esc(tdName(s))}</b> <span class="sub">${s.age}, ${SPEC[s.spec]} specialist, rated ${s.skill.toFixed(0)}, contract to ${s.until}${t.tdNew?', first season':''}${past.length?`. Previously ${past.slice(-3).map(esc).join(', ')}`:''}</span></div>`})()}
+  <h3>Drivers</h3>${ds.map(d=>`<div>${dLabel(d)} <span class="sub">${d.pay?`pay driver (${d.pay}M), `:''}${d.st==='inj'?'injured':`until ${d.until}`}${d.acad&&d.acad!==t.id?`, on loan from ${esc(T(d.acad)?.name||'')}`:''}</span></div>`).join('')||'<p class="sub">None</p>'}
   ${acad.length?`<h3>Junior academy</h3>${acad.map(d=>`<div>${dLabel(d)} <span class="sub">${d.age}, ${d.st==='jr'?SER[d.ser]:d.st==='race'?'racing for '+esc(T(d.tm)?.name||''):'free agent'}, potential ${d.pot.toFixed(0)}</span></div>`).join('')}`:''}
   ${t.act?`<h3>${S.year} best finish by round</h3><div class="form">${formChips(0,t.id)||'<span>No races yet</span>'}</div>`:''}
   ${inn.length?`<h3>Breakthroughs</h3>${inn.slice(-6).reverse().map(v=>`<div>${v.y} · ${esc(v.n)}${v.ban?' (banned)':''}</div>`).join('')}`:''}
@@ -1477,6 +1521,9 @@ function how(){return `<details class="how"><summary>How the league works</summa
  <li>Undercuts: a car stuck within a second and a half of the one ahead may pit early, because fresh tyres are faster than worn ones. The car ahead can cover by pitting the next lap. Late safety cars tempt teams into a cheap stop for softs.</li>
  <li>Team orders: in the second half of the season, a team whose title contender is running just behind a team-mate who can no longer win it will usually swap them. In the last four rounds they also back the clear leader of two contenders. Most drivers obey; one still in the fight themselves often refuses.</li>
  <li>At any point in a race, a team may let a clearly faster driver (fresher tyres, quicker car-driver combination) past a team-mate to chase the car ahead. If the faster driver hasn't passed within six laps, the place is handed back. Late in the season, a driver out of the title race defends far harder against a team-mate's title rival.</li>
+ <li>Every team has a technical director with a rating and a specialty (aerodynamics, power units or chassis). The director adds to the team's R&amp;D strength, which drives in-season upgrades and breakthroughs. When the rules change, a strong director and a specialty that suits the new rules give a better start. Rich teams poach star designers from weaker teams; a new director needs a season to settle in.</li>
+ <li>Some drivers bring sponsorship money (shown next to their name in the driver market). Cash-strapped teams weigh that money against speed and are more likely to keep a pay driver, so most of them race at the back of the grid.</li>
+ <li>Before each season the pundits predict the title winner and the team order from winter testing. At the end of the year the season review names the surprise package, the biggest flop, and whether the pundits' title pick came good.</li>
  <li>Drivers have personalities. Aggressive drivers pass more but crash more and get caught up at turn 1 more often. Team players almost always obey team orders; self-first drivers often refuse. Outspoken drivers say what they think after the race. Moving over, refusing orders and public criticism wear down a driver's relationship with the team, and one that breaks down can end a contract early or make a driver easy to poach.</li>
  <li>The media: every driver has a popularity rating that rises with results, big-team airtime and outspoken quotes, and fades a little each winter. Popular drivers bring sponsor money (driver marketing), so smaller teams weigh commercial pull when signing. After each race the press runs the loudest story, and the most popular driver wins Fan Favourite. Personalities shift with age: drivers calm down after 30 and champions get more outspoken.</li>
  <li>Crashes can bring out a safety car, which bunches the field and makes pit stops cheaper, so teams often pit early under it.</li>
@@ -1497,7 +1544,7 @@ function vSeasonEnd(){
  const h=S.hist[0],st=stand();
  return `<section class="hero"><p class="sub">${h.y} season complete</p><h1>${esc(h.dc)} is champion</h1><p class="sub">${sw(h.dcc)}${esc(h.dct)} · ${h.dp} points, ${h.gap} clear of ${esc(h.ru)}</p>
  <div class="stats"><div><span>Constructors' title</span><b class="big" style="font-size:28px">${esc(h.cc)}</b></div><div><span>Different race winners</span><b class="big">${h.winners}</b></div><div><span>Failed qualifications</span><b class="big">${h.dnq}</b></div></div>
- ${h.aw?`<div class="awards">${h.aw.doty?`<div><span>Driver of the Year</span><b>${esc(dname(D(h.aw.doty.id)))}</b><span>${esc(T(h.aw.doty.tm)?.name||'')}, P${st.dr.findIndex(x=>x.id===h.aw.doty.id)+1} in the standings</span></div>`:''}${h.aw.roty?`<div><span>Rookie of the Year</span><b>${esc(dname(D(h.aw.roty.id)))}</b><span>${esc(T(h.aw.roty.tm)?.name||'')}, P${h.aw.roty.pos}</span></div>`:''}${h.aw.fan?`<div><span>Fan Favourite</span><b>${esc(dname(D(h.aw.fan.id)))}</b><span>The most talked-about driver in the paddock</span></div>`:''}${h.aw.over?`<div><span>Overachievers</span><b>${esc(T(h.aw.over.tm)?.name||'')}</b><span>Car ranked P${h.aw.over.from}, finished P${h.aw.over.to}</span></div>`:''}</div>`:''}
+ ${h.aw?`<div class="awards">${h.aw.doty?`<div><span>Driver of the Year</span><b>${esc(dname(D(h.aw.doty.id)))}</b><span>${esc(T(h.aw.doty.tm)?.name||'')}, P${st.dr.findIndex(x=>x.id===h.aw.doty.id)+1} in the standings</span></div>`:''}${h.aw.roty?`<div><span>Rookie of the Year</span><b>${esc(dname(D(h.aw.roty.id)))}</b><span>${esc(T(h.aw.roty.tm)?.name||'')}, P${h.aw.roty.pos}</span></div>`:''}${h.aw.fan?`<div><span>Fan Favourite</span><b>${esc(dname(D(h.aw.fan.id)))}</b><span>The most talked-about driver in the paddock</span></div>`:''}${h.aw.sur?`<div><span>Surprise package</span><b>${esc(T(h.aw.sur.tm)?.name||'')}</b><span>Tipped for P${h.aw.sur.pr}, finished P${h.aw.sur.ar}</span></div>`:''}${h.aw.flop?`<div><span>Biggest flop</span><b>${esc(T(h.aw.flop.tm)?.name||'')}</b><span>Tipped for P${h.aw.flop.pr}, finished P${h.aw.flop.ar}</span></div>`:''}${h.aw.pdc?`<div><span>The pundits' title pick</span><b>${esc(dname(D(h.aw.pdc.id)))}</b><span>${h.aw.pdc.pos===1?'Called it: champion':h.aw.pdc.pos?`Finished P${h.aw.pdc.pos}`:'Did not finish the season'}</span></div>`:''}${h.aw.over?`<div><span>Overachievers</span><b>${esc(T(h.aw.over.tm)?.name||'')}</b><span>Car ranked P${h.aw.over.from}, finished P${h.aw.over.to}</span></div>`:''}</div>`:''}
  <div class="row" style="margin-top:22px"><button class="btn p" data-a="newss">Start the ${h.y+1} off-season</button></div></section>
  <div class="cols"><div><h2>Drivers, top ten</h2>${dTable(st.dr.slice(0,10))}</div><div><h2>Constructors</h2>${cTable(st.tm)}</div></div>`;
 }
@@ -1506,7 +1553,7 @@ function vOff(){
  const rookies=S.drivers.filter(d=>d.st==='race'&&d.cs===0);
  return `<section class="hero"><p class="sub">${S.year} pre-season</p><h1>The ${S.year} grid is set</h1><p class="sub">${active().length} teams, ${entries().length} cars, ${S.cal.length} rounds. ${rookies.length} rookie${rookies.length===1?'':'s'} on the grid.</p>${eraLine()}
  <div class="row" style="margin-top:20px"><button class="btn p" data-a="go">Go to round 1: ${esc(TRACKS[S.cal[0].t].name)}</button></div></section>
- <div class="cols"><div>${sec('j','Arrivals and rebrands')}${sec('x','Withdrawals')}${sec('r','Car development')}${sec('o','Retirements')}</div><div>${sec('t','Driver market')}${sec('a','Junior academies')}${sec('g','Junior ladder')}</div></div>`;
+ ${predBox()}<div class="cols"><div>${sec('j','Arrivals and rebrands')}${sec('x','Withdrawals')}${sec('r','Car development')}${sec('s','Technical directors')}${sec('o','Retirements')}</div><div>${sec('t','Driver market')}${sec('a','Junior academies')}${sec('g','Junior ladder')}</div></div>`;
 }
 function dTable(rows){return `<div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Driver</th><th>Team</th><th class="n">Pts</th><th class="n">Wins</th><th class="n">Podiums</th><th class="n">Poles</th><th class="n">DNQ</th></tr></thead><tbody>${rows.map((x,i)=>{const d=D(x.id),t=T(x.tm);
  return `<tr${x.tm===S.fav?' class="fav"':''}><td class="n">${i+1}</td><td>${dLabel(d)}</td><td>${tLabel(t)}</td><td class="n"><b>${x.pts}</b></td><td class="n">${x.w}</td><td class="n">${x.pod}</td><td class="n">${x.pole}</td><td class="n">${x.dnq||''}</td></tr>`}).join('')}</tbody></table></div>`}
@@ -1537,12 +1584,14 @@ function eraBox(){const e=eraOf(S.era?.k);if(!e)return '';const nx=eraOf(S.era.n
  const fx=lastEra()?`<p class="sub" style="margin:10px 0 4px">How each team is splitting this season's effort between the ${S.year} car and the ${S.year+1} car. Teams that start early on the new rules tend to arrive with a better car, but fall back this year.</p>
  <div class="scroll"><table><thead><tr><th>Team</th><th>${S.year} car</th><th>${S.year+1} car</th></tr></thead><tbody>${ts.map(t=>{const f=t.fx??.4;return `<tr><td>${tLabel(t)}${t.allIn?'<span class="tag">All in</span>':''}</td><td><span class="bar2"><b style="width:${(1-f)*100}%;background:${t.color}"></b></span> ${Math.round((1-f)*100)}%</td><td><span class="bar2"><b style="width:${f*100}%;background:#888"></b></span> ${Math.round(f*100)}%</td></tr>`}).join('')}</tbody></table></div>`:'';
  return `<h2>Regulations</h2><p><b>${esc(e.n)}</b> (since ${S.era.from}). ${esc(e.d)} ${nx&&lastEra()?`<br><b>Coming in ${S.year+1}: ${esc(nx.n)}.</b> ${esc(nx.d)}`:`The next rule change is expected around ${S.era.next}.`}</p>${fx}`}
+function predBox(){const p=S.pred;if(!p||p.y!==S.year)return '';const dc=D(p.dc);
+ return `<h2>Pundits' predictions</h2><p class="sub">Based on winter testing, which shows roughly but not exactly where everyone is.</p><p>Title favourite: ${dc?`<b>${esc(dname(dc))}</b> (${esc(T(p.dct)?.name||'')})`:'none'}. Constructors: ${p.tm.slice(0,5).map((id,i)=>`${i+1}. ${esc(T(id)?.name||'')}`).join(', ')}. Tipped to struggle: ${p.tm.slice(-2).map(id=>esc(T(id)?.name||'')).join(' and ')}.</p>`}
 function vTeams(){
  const ts=active().sort((a,b)=>b.car-a.car),st=stand(),pos=id=>st.tm.findIndex(x=>x.id===id)+1;
  const gone=S.teams.filter(t=>!t.act).sort((a,b)=>b.left-a.left);
  return `<h1>Teams</h1><p class="sub">${ts.length} teams, ranked by current car performance. Follow a team to highlight its cars on track and in every table.</p>
- <div class="scroll"><table><thead><tr><th>Team</th><th>Tier</th><th>Car</th><th class="n">Since round 1</th><th>Concept</th><th class="n">Reliability</th><th class="n">Budget</th><th>Drivers</th><th class="n">${S.year} pos</th><th class="n">Since</th><th class="n">Titles</th><th class="n">Wins</th><th></th></tr></thead><tbody>
- ${ts.map(t=>{const ds=S.drivers.filter(d=>d.tm===t.id&&d.st==='race');return `<tr${t.id===S.fav?' class="fav"':''}><td>${tLabel(t)}${t.fresh?'<span class="tag">New</span>':''}</td><td>${stars(tStars(t))}</td><td><span class="bar2"><b style="width:${clamp((t.car-45)/55*100,3,100)}%;background:${t.color}"></b></span> <span class="sub">${t.car.toFixed(1)}</span></td><td class="n">${dev(t)}</td><td>${FNAME[t.fuel||'B']}</td><td class="n">${(t.rel*100).toFixed(1)}%</td><td class="n">${Math.round(t.bud)}M</td><td>${ds.map(d=>esc(d.code)).join(', ')}</td><td class="n">${pos(t.id)||''}</td><td class="n">${t.since}</td><td class="n">${t.tt||''}</td><td class="n">${t.tw||''}</td><td><button class="btn" data-a="fav" data-v="${t.id}">${t.id===S.fav?'Unfollow':'Follow'}</button></td></tr>`}).join('')}</tbody></table></div>
+ <div class="scroll"><table><thead><tr><th>Team</th><th>Tier</th><th>Car</th><th class="n">Since round 1</th><th>Concept</th><th class="n">Reliability</th><th class="n">Budget</th><th>Technical director</th><th>Drivers</th><th class="n">${S.year} pos</th><th class="n">Since</th><th class="n">Titles</th><th class="n">Wins</th><th></th></tr></thead><tbody>
+ ${ts.map(t=>{const ds=S.drivers.filter(d=>d.tm===t.id&&d.st==='race');return `<tr${t.id===S.fav?' class="fav"':''}><td>${tLabel(t)}${t.fresh?'<span class="tag">New</span>':''}</td><td>${stars(tStars(t))}</td><td><span class="bar2"><b style="width:${clamp((t.car-45)/55*100,3,100)}%;background:${t.color}"></b></span> <span class="sub">${t.car.toFixed(1)}</span></td><td class="n">${dev(t)}</td><td>${FNAME[t.fuel||'B']}</td><td class="n">${(t.rel*100).toFixed(1)}%</td><td class="n">${Math.round(t.bud)}M</td><td>${(s=>s?`${esc(s.last)} <span class="sub">${s.skill.toFixed(0)} ${SPEC[s.spec].split(' ')[0].toLowerCase()}</span>`:'')(tdOf(t))}</td><td>${ds.map(d=>esc(d.code)).join(', ')}</td><td class="n">${pos(t.id)||''}</td><td class="n">${t.since}</td><td class="n">${t.tt||''}</td><td class="n">${t.tw||''}</td><td><button class="btn" data-a="fav" data-v="${t.id}">${t.id===S.fav?'Unfollow':'Follow'}</button></td></tr>`}).join('')}</tbody></table></div>
  ${eraBox()}${techRace()}${gone.length?`<h2>Former teams</h2><div class="scroll"><table><thead><tr><th>Team</th><th class="n">Seasons</th><th class="n">Best finish</th><th class="n">Wins</th></tr></thead><tbody>${gone.map(t=>`<tr><td>${tLabel(t)}</td><td class="n">${t.since} to ${t.left}</td><td class="n">${t.hist.length?'P'+Math.min(...t.hist.map(h=>h.pos)):''}</td><td class="n">${t.tw||''}</td></tr>`).join('')}</tbody></table></div>`:''}`}
 function vMarket(){
  const k=S.ui.mk,live=S.drivers.filter(d=>d.st!=='ret');
@@ -1558,7 +1607,7 @@ function vMarket(){
  const list=sets[k][1].sort((a,b)=>ovr(b)-ovr(a));
  return `<h1>Driver market</h1><p class="sub">Contracts run out at the end of their final season. Top teams pick first, can buy out midfield stars, and cash-poor teams gamble on cheap high-potential rookies.</p>${seg}
  ${list.length?`<div class="scroll"><table><thead><tr><th>Driver</th><th class="n">Age</th><th>Rating</th><th class="n">Overall</th><th class="n">Pace</th><th class="n">Racecraft</th><th class="n">Consistency</th><th class="n" title="Qualifying">Quali</th><th class="n">Wet</th><th class="n" title="Tyre management">Tyres</th><th class="n">Starts</th><th class="n" title="Defending">Def</th><th class="n">Potential</th><th>Style</th><th class="n">Fans</th><th>Team</th><th class="n">Contract to</th><th class="n">Titles</th><th class="n">Wins</th></tr></thead><tbody>
- ${list.map(d=>`<tr${d.tm&&d.tm===S.fav?' class="fav"':''}><td>${dLabel(d)} <span class="sub">${esc(d.code)}</span></td><td class="n">${d.age}</td><td>${stars(dStars(d))}</td><td class="n"><b>${ovr(d).toFixed(0)}</b></td><td class="n">${d.pace.toFixed(0)}</td><td class="n">${d.race.toFixed(0)}</td><td class="n">${d.cons.toFixed(0)}</td>${XST.map(k=>`<td class="n">${(d[k]??0).toFixed(0)}</td>`).join('')}<td class="n">${d.age<26?d.pot.toFixed(0):''}</td><td class="sub">${persona(d)}</td><td class="n">${Math.round(d.pop??0)}</td><td>${d.st==='jr'?'<span class="sub">Junior series</span>':tLabel(T(d.tm))}</td><td class="n">${d.st==='race'?d.until:''}</td><td class="n">${d.ct||''}</td><td class="n">${d.cw||''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Nobody here right now.</p>'}`}
+ ${list.map(d=>`<tr${d.tm&&d.tm===S.fav?' class="fav"':''}><td>${dLabel(d)} <span class="sub">${esc(d.code)}</span>${d.pay?`<span class="tag" title="Brings sponsorship money">${d.pay}M</span>`:''}</td><td class="n">${d.age}</td><td>${stars(dStars(d))}</td><td class="n"><b>${ovr(d).toFixed(0)}</b></td><td class="n">${d.pace.toFixed(0)}</td><td class="n">${d.race.toFixed(0)}</td><td class="n">${d.cons.toFixed(0)}</td>${XST.map(k=>`<td class="n">${(d[k]??0).toFixed(0)}</td>`).join('')}<td class="n">${d.age<26?d.pot.toFixed(0):''}</td><td class="sub">${persona(d)}</td><td class="n">${Math.round(d.pop??0)}</td><td>${d.st==='jr'?'<span class="sub">Junior series</span>':tLabel(T(d.tm))}</td><td class="n">${d.st==='race'?d.until:''}</td><td class="n">${d.ct||''}</td><td class="n">${d.cw||''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">Nobody here right now.</p>'}`}
 function circuitGuide(){const rows=TRACKS.map((tr,i)=>{const C=SH[i].cn,ts=S.tst?.[i],w=ts?[...C].sort((a,b)=>(ts.cr[b.n]||0)-(ts.cr[a.n]||0))[0]:[...C].sort((a,b)=>b.cr-a.cr)[0],o=ts?[...C].sort((a,b)=>(ts.ov[b.n]||0)-(ts.ov[a.n]||0))[0]:[...C].sort((a,b)=>b.ov-a.ov)[0];return{i,tr,C,ts,w,o,cpr:ts?.n?ts.c/ts.n:null}}).sort((a,b)=>(b.cpr??-1)-(a.cpr??-1)||b.tr.crF-a.tr.crF);
  return `<h2>Circuit guide</h2><p class="sub">Every circuit in the pool, most dangerous first. Crash and passing figures build up as races are run; until then the guide shows the layout's expected trouble spots.</p><div class="scroll"><table><thead><tr><th>Circuit</th><th class="n">Corners</th><th class="n">Races</th><th class="n">Crashes per race</th><th>Most dangerous corner</th><th class="n">Passes per race</th><th>Best place to pass</th></tr></thead><tbody>
  ${rows.map(r=>`<tr><td>${esc(r.tr.name)} <span class="sub">${r.tr.type}</span></td><td class="n">${r.C.length}</td><td class="n">${r.ts?.n||''}</td><td class="n">${r.cpr!=null?r.cpr.toFixed(1):''}</td><td>${cnName(r.w)}${r.ts?.cr?.[r.w?.n]?` <span class="sub">${r.ts.cr[r.w.n]}</span>`:''}</td><td class="n">${r.ts?.n?(r.ts.o/r.ts.n).toFixed(0):''}</td><td>${cnName(r.o)}</td></tr>`).join('')}</tbody></table></div>`}
@@ -1618,7 +1667,8 @@ let saveT=0;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},300)}
 window.claude?.hot?.snapshot?.(()=>S);
 // saves from before the rating overhaul: stretch drivers and cars onto the new 100-capped scale and add the new attributes
-function migrate(){if(!S.era){const e=pick(ERAS),from=S.year-(S.year%4);S.era={k:e.k,from,next:Math.max(S.year+1,from+ri(4,7))};S.eras=[]}
+function migrate(){staffSetup();if(!S.pred&&S.round===0)makePred();if(!S.pd){S.pd=1;for(const d of S.drivers)d.pay??=payRoll(d)}
+ if(!S.era){const e=pick(ERAS),from=S.year-(S.year%4);S.era={k:e.k,from,next:Math.max(S.year+1,from+ri(4,7))};S.eras=[]}
  if(S.era.next===S.year+1&&!S.era.nk){S.era.nk=pick(ERAS.filter(x=>x.k!==S.era.k)).k;for(const t of active())t.fx??=.4}
  syncEra();
  if(!S.lv2){S.lv2=1;S.tst={}} // circuit layouts were redrawn: old per-corner crash logs no longer line up

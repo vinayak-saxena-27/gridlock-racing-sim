@@ -35,5 +35,8 @@ A single-file browser racing league simulator. Open `index.html` in any browser;
 - More circuit variety: new triangle, dogbone and fold-back layout families, rounded hairpins, no sawtooth chicanes.
 - More chaos with a wider spread: a per-race chaos level (clean races through to carnage), spins and gravel trips, multi-car pile-ups, risky safety car restarts and final laps, and red flags with a free tyre change and a standing restart. About 3.5 crash retirements per race on average, from 0 to 15.
 - Regulation eras: every 4 to 7 seasons a new rule set (ground effect, hybrid power, cost cap, high downforce, high-degradation tyres, lightweight cars) changes overtaking, tyre wear, field spread, reliability and mistakes. Rules are announced a season ahead and teams split effort between this year and next; contenders start late, backmarkers go all-in. The reset depends on resources, preparation and concept luck, sometimes with a loophole others copy. Eras are listed in History with their top team and driver.
+- Technical directors: each team has a rated design chief with a specialty (aero, power units, chassis) that adds to R&D and matters most when the rules change. Rich teams poach star designers.
+- Pay drivers: some drivers bring sponsorship; cash-strapped teams trade speed for money, so most pay drivers race at the back.
+- Pundit predictions before each season, judged at the end: surprise package, biggest flop, and whether the title pick came good.
 
 Saves live in the browser's localStorage.
